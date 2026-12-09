@@ -66,7 +66,12 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
     mask.linked = false;
     paint.mask = Some(mask);
     paint.effects.items.push(Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, 0.8), color: Color::rgb(1.0, 0.2, 0.1) });
-    paint.effects.items.push(Effect::GradientOverlay { common: FxCommon::new(BlendMode::Normal, 0.8), gradient: Gradient::default(), dither: true });
+    paint.effects.items.push(Effect::GradientOverlay {
+        common: FxCommon::new(BlendMode::Normal, 0.8),
+        gradient: Gradient::default(),
+        dither: true,
+        interpolation: None,
+    });
     paint.effects.psd_raw = Some(blob(3, 64));
     paint.psd_blocks.push((*b"vmsk", blob(4, 40)));
     paint.psd_blocks.push((*b"lnsr", blob(5, 4)));
@@ -108,6 +113,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
             offset: (0.1, -0.2),
             dither: true,
             align: false,
+            interpolation: None,
         }),
     );
 
@@ -151,6 +157,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
                 dashes: vec![2.0, 1.0],
                 dash_offset: 0.5,
             }),
+            use_aligned_rendering: false,
             live: Some(LiveShape::Rect { rect: [1.0, 2.0, 30.0, 40.0], radii: [4.0, 0.0, 4.0, 0.0] }),
             cache: Some(cache.clone()),
             psd_raw: Some(blob(10, 30)),
@@ -169,6 +176,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
         "Smart",
         LayerContent::Smart(SmartObject {
             contents_id: SmartContentsId::fresh(),
+            vector_preview: None,
             source: SmartSource::Embedded { file_name: "inner.png".into(), bytes: blob(11, 2000) },
             transform: Affine::scale(0.5),
             smart_filters: vec![SmartFilter {
@@ -198,6 +206,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
         "Linked",
         LayerContent::Smart(SmartObject {
             contents_id: SmartContentsId::fresh(),
+            vector_preview: None,
             source: SmartSource::Linked { path: "/tmp/linked.psd".into() },
             transform: Affine::IDENTITY,
             smart_filters: vec![],
@@ -228,7 +237,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
     d.color_table = Some(photocraft_doc::ColorTable { colors: vec![[0, 0, 0], [255, 128, 0]], transparent: Some(1) });
     d.duotone = Some(photocraft_doc::Duotone {
         inks: vec![photocraft_doc::DuotoneInk::new("Black", [0.0; 3]), photocraft_doc::DuotoneInk::new("PANTONE 151 C", [1.0, 0.5, 0.0])],
-        psd_raw: Some(vec![1, 2, 3]),
+        psd_raw: Some(vec![1, 2, 3].into()),
     });
     d.guides =
         Guides { horizontal: vec![10.0, 20.5], vertical: vec![100.25], colors: vec![GuideColor { vertical: true, position: 100.25, rgb: [0x33, 0x66, 0xff] }] };
@@ -242,8 +251,8 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
     d.metadata.psd_resources.push((1036, "thumb".into(), blob(16, 20)));
     d.metadata.psd_global_blocks.push((*b"8BIM", *b"Patt", blob(17, 50)));
     d.global_light = GlobalLight { angle: 120.0, altitude: 30.0 };
-    d.paths.push(NamedPath { name: "Path 1".into(), path: vector_path(), psd_raw: Some(blob(18, 52)) });
-    d.paths.push(NamedPath { name: "Empty".into(), path: Path::default(), psd_raw: None });
+    d.paths.push(NamedPath { name: "Path 1".into(), path: vector_path(), psd_raw: Some(blob(18, 52)), symmetry: None });
+    d.paths.push(NamedPath { name: "Empty".into(), path: Path::default(), psd_raw: None, symmetry: None });
     let mut wp = vector_path();
     wp.fill_rule = FillRule::EvenOdd;
     d.work_path = Some(wp);

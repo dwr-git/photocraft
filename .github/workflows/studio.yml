@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Rust для WebAssembly
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable; сборка берёт версию из rust-toolchain.toml
         with:
           targets: wasm32-unknown-unknown
 
@@ -55,8 +55,15 @@ jobs:
       - name: Проверить JavaScript панели
         run: node --check studio/web/studio.js && node --check studio/web/config.js
 
+      - name: Переводы интерфейса (storytold/craft-i18n, ревизия из craft-i18n.rev)
+        run: |
+          git clone -q https://github.com/storytold/craft-i18n "$RUNNER_TEMP/craft-i18n"
+          git -C "$RUNNER_TEMP/craft-i18n" checkout -q "$(cat craft-i18n.rev)"
+
       - name: Собрать сайт
-        run: studio/build/package.sh
+        run: |
+          export CRAFT_I18N_DIR="$RUNNER_TEMP/craft-i18n" CRAFT_I18N_REQUIRED=1
+          studio/build/package.sh
 
       - name: Сохранить zip в Artifacts
         uses: actions/upload-artifact@v4

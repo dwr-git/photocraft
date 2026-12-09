@@ -3,7 +3,7 @@
 use super::*;
 use photocraft_color::{Color, ColorMode, PixelFormat, SampleType};
 use photocraft_doc::vector::{Path, ShapeLayer, ShapeStroke, StrokeAlign, Subpath};
-use photocraft_doc::{Effect, FxCommon, FxPaint, Gradient, GradientStyle, Layer, LayerContent, LayerMask, StrokeFx, StrokePosition};
+use photocraft_doc::{Contour, Effect, FxCommon, FxPaint, Gradient, GradientStyle, Layer, LayerContent, LayerMask, Shadow, StrokeFx, StrokePosition};
 use photocraft_geom::Size;
 
 const E: f32 = 2.0 / 255.0;
@@ -92,6 +92,7 @@ fn outline_share_treats_stroke_and_shape_as_disjoint_areas() {
     // Outside the shape the stroke covers the pixel; inside it nothing.
     assert_eq!(effects::outline_share(0.0, 0.0), 1.0);
     assert_eq!(effects::outline_share(1.0, 0.3), 0.0);
+    assert_eq!(effects::outline_share(1.0, 1.0), 0.0);
     // Beneath an opaque edge pixel the result ends opaque: share + l (1 - share) = 1 - cov + l.
     let (cov, l) = (0.6, 0.6);
     let s = effects::outline_share(cov, l);
@@ -136,6 +137,148 @@ fn outside_stroke_fills_the_rest_of_a_shapes_edge_pixel() {
 }
 
 #[test]
+fn zero_layer_fill_leaves_the_shapes_vector_stroke_visible() {
+    let mut d = doc(40, 40);
+    let stroke = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::BLACK), ..ShapeStroke::default() };
+    let mut layer = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(stroke));
+    layer.fill_opacity = 0.0;
+    d.layers.push(layer);
+
+    assert!(close4(px(&d, 20, 20), [1.0; 4]), "the fill should reveal the white backdrop");
+    let edge = px(&d, 12, 20);
+    assert!(close4(edge, [0.0, 0.0, 0.0, 1.0]), "the vector stroke should still be black: {edge:?}");
+}
+
+#[test]
+fn cached_pattern_interior_takes_fill_without_fading_the_vector_stroke() {
+    let mut d = doc(40, 40);
+    let stroke = ShapeStroke { width: 4.0, opacity: 0.5, align: StrokeAlign::Inside, paint: Fill::Solid(Color::BLACK), ..ShapeStroke::default() };
+    // Model the combined fill and stroke pixels stored by a pattern-filled PSD.
+    let path = Path::new(vec![Subpath::polygon(&[(10.0, 10.0), (30.0, 10.0), (30.0, 30.0), (10.0, 30.0)])]);
+    let mut sh = ShapeLayer { path, fill: Some(Fill::Solid(Color::rgb(1.0, 0.0, 0.0))), stroke: Some(stroke), ..ShapeLayer::default() };
+    sh.cache = Some(photocraft_vector::render_shape(&sh, PixelFormat::RGBA8, d.bounds()));
+    sh.fill = Some(Fill::Pattern { name: "pattern".into(), id: "pattern".into(), scale: 1.0, angle: 0.0, link: true, phase: (0.0, 0.0) });
+    let mut layer = Layer::new("shape", LayerContent::Shape(sh));
+    layer.fill_opacity = 0.0;
+    d.layers.push(layer);
+    let interior = px(&d, 20, 20);
+    let edge = px(&d, 12, 20);
+    assert!(close4(interior, [1.0; 4]), "cached pattern leaked through zero Fill: {interior:?}");
+    assert!(close4(edge, [0.5, 0.5, 0.5, 1.0]), "only the translucent black stroke should remain: {edge:?}");
+
+    d.layers[1].fill_opacity = 0.5;
+    let interior = px(&d, 20, 20);
+    let edge = px(&d, 12, 20);
+    assert!(close4(interior, [1.0, 0.5, 0.5, 1.0]), "partial Fill should show the cached pattern: {interior:?}");
+    assert!(close4(edge, [0.5, 0.25, 0.25, 1.0]), "the pattern should show behind the stroke: {edge:?}");
+}
+
+#[test]
+fn layer_fill_scales_the_interior_while_opacity_and_mask_scale_the_vector_stroke() {
+    let mut d = doc(40, 40);
+    let stroke = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::BLACK), ..ShapeStroke::default() };
+    let mut layer = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(stroke));
+    layer.fill_opacity = 0.5;
+    layer.opacity = 0.5;
+    let mut mask = LayerMask::reveal_all();
+    mask.surface = photocraft_raster::Surface::with_default(PixelFormat::GRAY8, &[0.5]);
+    layer.mask = Some(mask);
+    d.layers.push(layer);
+
+    assert!(close4(px(&d, 20, 20), [1.0, 0.875, 0.875, 1.0]));
+    let edge = px(&d, 12, 20);
+    assert!(close4(edge, [0.75, 0.75, 0.75, 1.0]), "the stroke should take the mask and layer opacity once: {edge:?}");
+}
+
+#[test]
+fn zero_layer_fill_preserves_the_vector_stroke_on_a_clipped_shape() {
+    let mut d = doc(40, 40);
+    let base = Color::rgb(0.2, 0.5, 0.8);
+    d.layers.push(shape(0.0, 24.0, Fill::Solid(base), None));
+    let stroke = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::BLACK), ..ShapeStroke::default() };
+    let mut layer = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(stroke));
+    layer.fill_opacity = 0.0;
+    layer.clipped = true;
+    d.layers.push(layer);
+
+    assert!(close4(px(&d, 20, 20), [0.2, 0.5, 0.8, 1.0]), "the cleared interior should reveal the colored clipping base");
+    assert!(close4(px(&d, 28, 20), [1.0; 4]), "the stroke should stay inside the clipping base");
+    let edge = px(&d, 12, 20);
+    assert!(close4(edge, [0.0, 0.0, 0.0, 1.0]), "the clipped stroke should still be black: {edge:?}");
+}
+
+#[test]
+fn zero_layer_fill_keeps_the_vector_stroke_with_drop_shadow() {
+    let mut d = doc(40, 40);
+    let stroke = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::BLACK), ..ShapeStroke::default() };
+    let mut layer = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(stroke));
+    layer.fill_opacity = 0.0;
+    layer.effects.items.push(Effect::DropShadow(Shadow {
+        common: FxCommon::new(BlendMode::Normal, 1.0),
+        color: Color::rgb(0.0, 0.0, 1.0),
+        angle: 180.0,
+        distance: 6.0,
+        size: 0.0,
+        use_global_light: false,
+        spread: 0.0,
+        contour: Contour::Linear,
+        anti_alias: false,
+        noise: 0.0,
+        knocks_out: true,
+    }));
+    d.layers.push(layer);
+
+    assert!(close4(px(&d, 12, 20), [0.0, 0.0, 0.0, 1.0]), "drop shadow should leave the vector stroke in front");
+    let outside = px(&d, 33, 20);
+    assert!(close4(outside, [0.0, 0.0, 1.0, 1.0]), "the shadow should still paint beyond the shape: {outside:?}");
+}
+
+#[test]
+fn zero_fill_special_blends_keep_the_stroke_with_transparency_shapes_on_or_off() {
+    let bg = Color::rgb(0.4, 0.5, 0.6);
+    let ink = Color::rgb(0.8, 0.7, 0.3);
+    for mode in [BlendMode::Difference, BlendMode::ColorDodge] {
+        let mut d = Document::with_background("t", Size::new(40, 40), ColorMode::Rgb, SampleType::U8, bg);
+        let stroke = ShapeStroke { width: 4.0, opacity: 0.5, align: StrokeAlign::Inside, paint: Fill::Solid(ink), ..ShapeStroke::default() };
+        let mut layer = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(stroke));
+        layer.blend = mode;
+        d.layers.push(layer);
+        let backdrop = px(&d, 1, 1);
+        d.layers[1].fill_opacity = 0.0;
+        let shaped_edge = px(&d, 12, 20);
+        for transparency_shapes in [true, false] {
+            d.layers[1].advanced.transparency_shapes = transparency_shapes;
+            d.layers[1].fill_opacity = 0.0;
+            assert!(close4(px(&d, 20, 20), backdrop), "{mode:?}: the zero-Fill interior should be clear");
+            let edge = px(&d, 12, 20);
+            assert!(
+                if mode == BlendMode::Difference { edge[1] < backdrop[1] - E } else { edge[0] > backdrop[0] + E },
+                "{mode:?}: the zero-Fill stroke should still use the layer's blend mode"
+            );
+            assert!(close4(edge, shaped_edge), "{mode:?}: the remaining stroke keeps its own coverage with Transparency Shapes Layer off");
+            // Do not require today's stroke colour at positive Fill. The special blend equations
+            // still handle those settings, and their shape stroke behaviour needs a reference.
+            d.layers[1].fill_opacity = 0.5;
+            assert!(!close4(px(&d, 20, 20), backdrop), "{mode:?}: nonzero Fill should affect the interior");
+        }
+    }
+}
+
+#[test]
+fn zero_layer_fill_keeps_the_vector_stroke_above_an_interior_effect() {
+    let mut d = doc(40, 40);
+    let stroke = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::BLACK), ..ShapeStroke::default() };
+    let mut layer = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(stroke));
+    layer.fill_opacity = 0.0;
+    layer.effects.items = vec![Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, 1.0), color: Color::rgb(0.0, 0.0, 1.0) }];
+    d.layers.push(layer);
+
+    assert!(close4(px(&d, 20, 20), [0.0, 0.0, 1.0, 1.0]), "the overlay should remain visible");
+    let edge = px(&d, 12, 20);
+    assert!(close4(edge, [0.0, 0.0, 0.0, 1.0]), "the stroke should stay above the overlay: {edge:?}");
+}
+
+#[test]
 fn vector_stroke_stays_above_interior_effects_and_below_the_stroke_effect() {
     let mut d = doc(40, 40);
     let vs = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::rgb(0.0, 1.0, 0.0)), ..ShapeStroke::default() };
@@ -169,10 +312,10 @@ fn a_stroked_shapes_mask_applies_to_fill_and_stroke_together() {
     assert!(close4(p, [0.0, 1.0, 0.0, 0.5]), "{p:?}");
     // With effects too.
     l.effects.items = vec![Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, 1.0), color: Color::rgb(1.0, 1.0, 1.0) }];
-    d.layers = vec![l.clone()];
+    d.layers = vec![l.clone()].into();
     let p = px(&d, 12, 20);
     assert!(close4(p, [0.0, 1.0, 0.0, 0.5]), "without clipped layers: {p:?}");
-    d.layers = vec![l, clip];
+    d.layers = vec![l, clip].into();
     let p = px(&d, 12, 20);
     assert!(close4(p, [0.0, 1.0, 0.0, 0.5]), "{p:?}");
 }
@@ -255,4 +398,70 @@ fn hairline_vector_stroke_keeps_the_files_edge_pixel_colour() {
         // The interior keeps the fill.
         assert!(close4(px(&d, 20, 20), [fill, fill, fill, 1.0]), "{sample:?} {:?}", px(&d, 20, 20));
     }
+}
+
+#[test]
+fn outside_stroke_on_raster_layer_does_not_paint_inside_opaque_pixels() {
+    let mut d = doc(40, 40);
+    let mut pixels = photocraft_raster::Surface::new(PixelFormat::RGBA8);
+    pixels.fill_rect(Rect::new(15, 15, 25, 25), &[1.0, 0.0, 0.0, 1.0]);
+    let mut l = Layer::new("raster", LayerContent::Raster(pixels));
+    l.effects.items = vec![stroke(3.0, StrokePosition::Outside, blue())];
+    d.layers.push(l);
+    let center = px(&d, 20, 20);
+    assert!(close4(center, [1.0, 0.0, 0.0, 1.0]), "interior must stay red, got: {center:?}");
+    let stroke_pixel = px(&d, 13, 20);
+    assert!(close4(stroke_pixel, [0.0, 0.0, 1.0, 1.0]), "outside stroke must be blue, got: {stroke_pixel:?}");
+}
+
+/// Beneath an opaque pixel the Outside stroke has no share, so a Multiply layer blended as a
+/// group with its interior effects (where the layer's mode meets what lies beneath it inside the
+/// style) multiplies the backdrop there, not the stroke colour (red × blue would be black), for a
+/// raster layer and a filled shape alike.
+#[test]
+fn outside_stroke_under_multiply_layer_leaves_interior_to_backdrop() {
+    let mut pixels = photocraft_raster::Surface::new(PixelFormat::RGBA8);
+    pixels.fill_rect(Rect::new(15, 15, 25, 25), &[1.0, 0.0, 0.0, 1.0]);
+    let layers = [("raster", Layer::new("raster", LayerContent::Raster(pixels))), ("shape", shape(15.0, 25.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), None))];
+    for (what, mut l) in layers {
+        let mut d = doc(40, 40);
+        l.blend = BlendMode::Multiply;
+        l.advanced.blend_interior = true;
+        l.effects.items = vec![stroke(3.0, StrokePosition::Outside, blue())];
+        d.layers.push(l);
+        let center = px(&d, 20, 20);
+        assert!(close4(center, [1.0, 0.0, 0.0, 1.0]), "{what}: interior must be red × white, got: {center:?}");
+        let stroke_pixel = px(&d, 13, 20);
+        assert!(close4(stroke_pixel, [0.0, 0.0, 1.0, 1.0]), "{what}: outside stroke must be blue, got: {stroke_pixel:?}");
+    }
+}
+
+#[test]
+fn outside_stroke_on_zero_fill_raster_layer_keeps_interior_clear() {
+    let mut d = Document::new("t", Size::new(40, 40), ColorMode::Rgb, SampleType::U8);
+    let mut pixels = photocraft_raster::Surface::new(PixelFormat::RGBA8);
+    pixels.fill_rect(Rect::new(15, 15, 25, 25), &[1.0, 0.0, 0.0, 1.0]);
+    let mut l = Layer::new("raster", LayerContent::Raster(pixels));
+    l.fill_opacity = 0.0;
+    l.effects.items = vec![stroke(3.0, StrokePosition::Outside, blue())];
+    d.layers.push(l);
+    let center = px(&d, 20, 20);
+    assert_eq!(center[3], 0.0, "interior with 0% fill must stay clear: {center:?}");
+    let stroke_pixel = px(&d, 13, 20);
+    assert!(close4(stroke_pixel, [0.0, 0.0, 1.0, 1.0]), "outside stroke must be blue: {stroke_pixel:?}");
+}
+
+#[test]
+fn outside_stroke_on_partial_fill_raster_layer_keeps_interior_free_of_stroke() {
+    let mut d = Document::new("t", Size::new(40, 40), ColorMode::Rgb, SampleType::U8);
+    let mut pixels = photocraft_raster::Surface::new(PixelFormat::RGBA8);
+    pixels.fill_rect(Rect::new(15, 15, 25, 25), &[1.0, 0.0, 0.0, 1.0]);
+    let mut l = Layer::new("raster", LayerContent::Raster(pixels));
+    l.fill_opacity = 0.5;
+    l.effects.items = vec![stroke(3.0, StrokePosition::Outside, blue())];
+    d.layers.push(l);
+    let center = px(&d, 20, 20);
+    assert!(close4(center, [1.0, 0.0, 0.0, 0.5]), "interior must be 50% red: {center:?}");
+    let stroke_pixel = px(&d, 13, 20);
+    assert!(close4(stroke_pixel, [0.0, 0.0, 1.0, 1.0]), "outside stroke must be blue: {stroke_pixel:?}");
 }

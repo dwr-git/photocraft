@@ -29,7 +29,20 @@
   // Редактор сам читает адрес домика из настроек.
   window.STUDIO_CONFIG = Object.assign(window.STUDIO_CONFIG || {}, { homeUrl: CFG.homeUrl });
 
-  const DARK_THEMES = new Set(['pro', 'proMedium', 'studio', 'solarizedDark', 'adwaitaDark', 'breezeDark', 'softDark', 'neuDark']);
+  // Редактор открывает ссылки через window.open. «Все приложения» на его стартовом экране ведёт на адрес-метку
+  // (studio/build/prepare.py) — по нему уходим на главную; наружу, в интернет, программа не ходит.
+  const HOME_MARK = 'https://studio.invalid/home';
+  const nativeOpen = window.open.bind(window);
+  window.open = function (url, ...rest) {
+    const u = String(url || '');
+    if (u.startsWith(HOME_MARK)) { location.href = CFG.homeUrl; return null; }
+    if (/^(https?:)?\/\//i.test(u) && !u.startsWith(location.origin)) {
+      try { toast('Ссылки на внешние сайты в этой установке отключены.'); } catch { /* панель ещё не готова */ }
+      return null;
+    }
+    return nativeOpen(url, ...rest);
+  };
+  const DARK_THEMES = new Set(['brand', 'pro', 'proMedium', 'studio', 'solarizedDark', 'adwaitaDark', 'breezeDark', 'softDark']);
   const READ_TOOLS = new Set(['find_commands', 'get_state', 'look_at_screen']);
   // Никогда: выход, внешние ссылки, служебное, смена темы (у панели своя кнопка).
   const DENY = /^(app\.|help\.|ui\.gpu|window\.theme\.|file\.(quit|exit|print))/;
@@ -1198,6 +1211,8 @@
   // выполняется его «Вставить» — новый слой, а без документа — новый документ, как в Photoshop.
   const native = () => window.__photocraftNative;
   const fromPanel = (e) => root.contains(e.target);
+  // Свежий редактор сам вставляет и копирует картинки через буфер обмена; перехват нужен только старому мосту.
+  const pageClipboard = () => { const n = native(); return !!(n && typeof n.setClipboardImage === 'function'); };
   const editingText = () => { try { return !!native().wantsKeyboard(); } catch { return false; } };
   let pasteCommand = null;   // какую вставку просили с клавиатуры
   let pasteTimer = 0;
@@ -1233,7 +1248,7 @@
   }
 
   window.addEventListener('keydown', (e) => {
-    if (fromPanel(e) || !PC.ready() || e.altKey || !(e.ctrlKey || e.metaKey) || e.code !== 'KeyV') return;
+    if (!pageClipboard() || fromPanel(e) || !PC.ready() || e.altKey || !(e.ctrlKey || e.metaKey) || e.code !== 'KeyV') return;
     if (editingText()) return; // в текстовом поле редактора Ctrl+V вставляет текст
     pasteCommand = e.shiftKey ? 'edit.pasteSpecial.pasteInPlace' : 'edit.paste';
     // Редактор не должен вставлять сам: содержимое буфера придёт следом, в событии paste.
@@ -1244,7 +1259,7 @@
   }, true);
 
   window.addEventListener('paste', (e) => {
-    if (fromPanel(e) || !PC.ready()) return;
+    if (!pageClipboard() || fromPanel(e) || !PC.ready()) return;
     const id = pasteCommand || 'edit.paste';
     pasteCommand = null;
     clearTimeout(pasteTimer);
@@ -1624,7 +1639,13 @@
     function start() {
       if (!CFG.files) { $('filesBtn').hidden = true; return; }
       // Редактор отдаёт документы сюда, а не скачивает их.
-      try { VC_SAVES().takesSaves = true; } catch { /* мост ещё не готов: сохранения скачиваются */ }
+      // (studio/bridge/studio_bridge.rs спрашивает window.STUDIO_SAVES; экспорт в PNG, JPEG, TIFF… скачивается.)
+      window.STUDIO_SAVES = (path, bytes) => {
+        const name = String(path || '').split(/[\\/]/).pop();
+        if (!/\.(psd|psb|pcraft|ora|kra)$/i.test(name) || !(bytes instanceof Uint8Array)) return false;
+        window.dispatchEvent(new CustomEvent('photocraft:save', { detail: { name, path: String(path), token: 0, saveAs: false, bytes: bytes.slice() } }));
+        return true;
+      };
       window.addEventListener('photocraft:save', (e) => {
         const d = (e && e.detail) || {};
         queue = queue.then(() => onSave(d)).catch((err) => console.warn('AI Фото: сохранение', err));
@@ -1658,18 +1679,19 @@
   }
   // Список тем вместо кнопки солнце/луна: сначала наши три, потом остальные.
   const THEMES = [
-    ['brand', 'Фирменная'], ['neuLight', 'Неоморфная светлая'], ['neuDark', 'Неоморфная тёмная'], null,
+    ['brand', 'Фирменная'], null,
     ['pro', 'Pro (Dark)'], ['proMedium', 'Pro (Medium Gray)'], ['proLightGray', 'Pro (Light Gray)'], ['proLight', 'Pro (Light)'],
     ['studio', 'Studio (Dark)'], ['studioLight', 'Studio (Light)'], ['classic', 'Classic'], ['solarizedDark', 'Solarized Dark'],
     ['adwaita', 'Adwaita (Light)'], ['adwaitaDark', 'Adwaita (Dark)'], ['breezeLight', 'Breeze Light'], ['breezeDark', 'Breeze Dark'],
     ['softDark', 'Soft Dark'], ['softLight', 'Soft Light'],
   ];
+  const THEME_IDS = new Set(THEMES.filter(Boolean).map((t) => t[0]));
   const themeName = (label) => (L && L.text && L.text[label]) || label;
   function renderThemeMenu(current) {
     const menu = $('themeMenu');
     if (!menu) return;
     menu.innerHTML = THEMES.map((t) => (t
-      ? `<button role="menuitemradio" aria-checked="${t[0] === current}" data-theme-id="${t[0]}">${esc(t[0] === 'brand' || t[0].startsWith('neu') ? t[1] : themeName(t[1]))}</button>`
+      ? `<button role="menuitemradio" aria-checked="${t[0] === current}" data-theme-id="${t[0]}">${esc(t[0] === 'brand' ? t[1] : themeName(t[1]))}</button>`
       : '<hr>')).join('');
     menu.querySelectorAll('button').forEach((b) => { b.onclick = () => { toggleThemeMenu(false); setTheme(b.dataset.themeId); }; });
   }
@@ -1689,33 +1711,13 @@
     try { n.setBackdropFrame(r.left, r.top, r.width, r.height, window.innerWidth, window.innerHeight); } catch { /* старая сборка */ }
   }
   async function setTheme(themeId) {
+    if (!THEME_IDS.has(themeId)) themeId = DARK_THEMES.has(themeId) || /dark/i.test(themeId) ? 'pro' : 'proLight'; // тема из прошлых выпусков
     store.set('theme', themeId);
     applyPanelTheme(themeId);
-    if (PC.ready()) await PC.exec('window.theme.' + themeId).catch(() => {});
+    // Фирменная: панель и рамка страницы в цветах Dewiar, сам редактор — тёмный.
+    if (PC.ready()) await PC.call('ui.set', { theme: themeId === 'brand' ? 'pro' : themeId }).catch(() => {});
   }
   window.addEventListener('resize', () => setTimeout(syncBackdrop, 50));
-  // Тема, которая сейчас на экране, как бы её ни выбрали: меню, настройки, кнопка-луна
-  // в шапке редактора, системная светлая/тёмная.
-  async function shownTheme() {
-    try { const n = native(); if (n && typeof n.currentTheme === 'function') return n.currentTheme(); } catch { /* старая сборка */ }
-    const t = await PC.exec('prefs.get', { path: 'interface.theme' });
-    return typeof t === 'string' ? t : (t && t.value);
-  }
-  async function watchTheme() {
-    for (;;) {
-      await sleep(1000);
-      if (document.hidden || !PC.ready()) continue;
-      try {
-        const id = await shownTheme();
-        // Тему сменили в редакторе — панель подстраивается и запоминает её до перезагрузки.
-        if (id && (id !== store.get('theme', '') || root.dataset.theme !== panelThemeOf(id))) {
-          store.set('theme', id);
-          applyPanelTheme(id);
-          syncBackdrop();
-        }
-      } catch { /* не важно */ }
-    }
-  }
 
   async function status() {
     try {
@@ -1823,22 +1825,14 @@
     await sleep(300);
     root.classList.add('ready');
     syncBackdrop();
-    if (CFG.language) await PC.exec('prefs.set', { path: 'interface.language', value: CFG.language }).catch(() => {});
-    // Кнопка-луна в шапке редактора переключает светлый/тёмный режим: пусть это будут
-    // неоморфные темы, а не стандартные серые (если пользователь не выбрал другие сам).
-    try {
-      const dark = await PC.exec('prefs.get', { path: 'interface.darkTheme' });
-      const light = await PC.exec('prefs.get', { path: 'interface.lightTheme' });
-      const values = {};
-      if (dark === 'proMedium') values['interface.darkTheme'] = 'neuDark';
-      if (light === 'proLight') values['interface.lightTheme'] = 'neuLight';
-      if (Object.keys(values).length) await PC.exec('prefs.set', { values });
-    } catch { /* старые настройки — не страшно */ }
+    if (CFG.language) {
+      await PC.exec('prefs.set', { values: { 'interface.language': CFG.language } })
+        .catch(() => PC.exec('prefs.set', { path: 'interface.language', value: CFG.language }).catch(() => {}));
+    }
     await setTheme(store.get('theme', CFG.defaultTheme));
     if (store.get('open', CFG.openOnStart)) setOpen(true);
     Files.start();
     commands().catch(() => {});
-    watchTheme();
     watchDocuments();
   }
 

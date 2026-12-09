@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Готовит исходный проект (PhotoCraft) к сборке AI Фото. Запускается перед trunk (packaging/web/package.sh).
+
+Исходный код в репозитории лежит БЕЗ наших правок — ровно как в storytold/photocraft (ревизия в
+studio/UPSTREAM). Всё, чем AI Фото отличается внутри редактора, — точечные замены ниже; они делаются в
+рабочей копии на машине сборки. Обновление на свежий исходный проект: заменить дерево исходников, оставить
+studio/, apps/photocraft-web-boot/ и .github/, запустить сборку. Если исходный проект изменил место,
+которое мы правим, сборка остановится здесь и назовёт его.
+
+Переводы интерфейса исходный проект берёт из отдельного хранилища (storytold/craft-i18n, ревизия в
+craft-i18n.rev); его копия передаётся переменной CRAFT_I18N_DIR — в ней меняется название программы и
+добавляются наши строки перевода (studio/i18n/ru-extra.tsv), которых там нет.
+
+Повторный запуск ничего не портит: сделанная замена распознаётся и пропускается.
+"""
+import os
+import pathlib
+import shutil
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+NAME = 'AI Фото'
+UPSTREAM_NAME = 'PhotoCraft'
+# Адрес-метка: по нему страница (studio/web/studio.js) узнаёт «Все приложения» и уходит на homeUrl.
+HOME_MARK = 'https://studio.invalid/home'
+GATE = '#[cfg(not(target_arch = "wasm32"))]'
+done = []
+
+
+def stop(path, what, detail):
+    sys.exit(f'prepare.py: {path}: «{what}» — {detail}. Исходный проект изменил это место: поправьте studio/build/prepare.py.')
+
+
+def edit(path, old, new, what, count=1):
+    p = ROOT / path
+    s = p.read_text(encoding='utf-8')
+    grows = old in new  # замена дописывает к старому тексту: сделана, если новый текст уже есть
+    if (new in s) if grows else (old not in s and (not new or new in s)):
+        done.append(f'= {what}')
+        return
+    if s.count(old) != count:
+        stop(path, what, f'ожидалось {count} вхождений, найдено {s.count(old)}')
+    p.write_text(s.replace(old, new), encoding='utf-8')
+    done.append(f'+ {what}')
+
+
+def ungate(path, *starts):
+    """Убирает `#[cfg(not(target_arch = "wasm32"))]` перед строками, начинающимися (после отступа) с `starts`:
+    канал управления редактором (тот, по которому работает помощник) исходный проект собирает только для
+    настольной программы."""
+    p = ROOT / path
+    lines = p.read_text(encoding='utf-8').split('\n')
+    for start in starts:
+        hits = [i for i, l in enumerate(lines) if l.strip().startswith(start)]
+        gated = [i for i in hits if i > 0 and lines[i - 1].strip() == GATE]
+        if gated:
+            for i in reversed(gated):
+                del lines[i - 1]
+            done.append(f'+ {path}: {start}')
+        elif hits:
+            done.append(f'= {path}: {start}')
+        else:
+            stop(path, start, 'строка не найдена')
+    p.write_text('\n'.join(lines), encoding='utf-8')
+
+
+# 1. Канал управления в браузере.
+U = 'crates/ui-egui/src/'
+ungate(U + 'lib.rs', 'pub mod control;', 'pub use control::{ControlRequest, ControlResponse};', 'control: Option<craft::automation::ControlChannel>,',
+       'pub(crate) input_queued_for: Option<InputTarget>,')
+edit(U + 'lib.rs', GATE + '\n#[derive(Clone, Copy, Debug, PartialEq, Eq)]\nstruct InputTarget {', '#[derive(Clone, Copy, Debug, PartialEq, Eq)]\nstruct InputTarget {',
+     'цель ввода помощника')
+ungate(U + 'app.rs', 'mod control;', 'control: None,', 'input_queued_for: None,', 'self.close_control();', 'self.withdraw_stale_input(ctx);')
+ungate(U + 'app/frame.rs', 'self.drain_control(ctx);', 'let capture_unissued = self.poll_captures(ctx);', 'self.note_capture_pass(&ctx);',
+       'if self.input_queued_for.is_some()', 'self.poll_input(&ctx);', 'self.issue_captures(&ctx);')
+edit(U + 'app/frame.rs', '        #[cfg(target_arch = "wasm32")]\n        let capture_unissued = false;\n', '', 'снимки экрана по запросу')
+ungate(U + 'dialogs.rs', 'if app.automation_input && crate::control::dialogs::is_save_answer(app, id) {')
+edit(U + 'dialogs.rs', GATE + '\n    if app.automation_input\n        && let Some(authorize)', '    if app.automation_input\n        && let Some(authorize)',
+     'подтверждение диалогов помощником')
+edit(U + 'jobs_ui.rs', GATE + '\n    {\n        use craft::automation::control::result_reply;', '    {\n        use craft::automation::control::result_reply;',
+     'ответ помощнику по окончании долгой операции')
+
+# 2. Мост страницы: window.__photocraftNative (studio/bridge/studio_bridge.rs — наш файл).
+W = 'apps/photocraft-web/src/'
+shutil.copyfile(ROOT / 'studio/bridge/studio_bridge.rs', ROOT / W / 'studio_bridge.rs')
+edit(W + 'main.rs', '#[cfg(target_arch = "wasm32")]\nmod web;', '#[cfg(target_arch = "wasm32")]\nmod studio_bridge;\n\n#[cfg(target_arch = "wasm32")]\nmod web;',
+     'мост страницы')
+edit(W + 'web.rs',
+     'let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), session, services);',
+     'let (studio_tx, studio_rx) = std::sync::mpsc::channel();\n'
+     '                    let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), session, services).with_control(studio_rx);\n'
+     '                    crate::studio_bridge::install(studio_tx, cc.egui_ctx.clone(), inbox.clone());',
+     'помощник управляет редактором')
+# 3. Сохранения отдаются странице («Мои файлы» на сервере), если она их берёт; остальное скачивается.
+edit(W + 'web.rs',
+     'fn download(path: &str, bytes: &[u8]) -> Result<(), String> {\n',
+     'fn download(path: &str, bytes: &[u8]) -> Result<(), String> {\n'
+     '    if crate::studio_bridge::takes(path, bytes) {\n        return Ok(());\n    }\n',
+     'сохранения — странице')
+edit(W + 'web.rs', 'write_unconfirmed: true,', 'write_unconfirmed: false,', 'сохранённый документ считается сохранённым')
+
+# 4. Наружу программа не ссылается: на стартовом экране — только «Все приложения».
+edit(U + 'canvas/start_screen.rs',
+     'fn links() -> [StartLink; 2] {\n    [\n        StartLink::command(tl!("Home"), Some(IconId::new("home")), "window.home").selected(true),\n'
+     '        StartLink::url(tl!("Learn"), Some(IconId::new("sparkles")), crate::links::TUTORIALS),\n    ]',
+     'fn links() -> [StartLink; 1] {\n    [StartLink::command(tl!("Home"), Some(IconId::new("home")), "window.home").selected(true)]',
+     'стартовый экран без «Learn»')
+s = (ROOT / U / 'canvas/start_screen.rs').read_text(encoding='utf-8')
+if 'fn footer_links() -> [StartLink; 1]' not in s:
+    a = s.find('fn footer_links() -> [StartLink; 3] {')
+    b = s.find('\n}\n', a)
+    if a < 0 or b < 0:
+        stop(U + 'canvas/start_screen.rs', 'ссылки внизу стартового экрана', 'функция не найдена')
+    s = s[:a] + 'fn footer_links() -> [StartLink; 1] {\n    [StartLink::url("Все приложения", Some(IconId::new("home")), crate::links::DISCORD)]' + s[b:]
+    (ROOT / U / 'canvas/start_screen.rs').write_text(s, encoding='utf-8')
+    done.append('+ «Все приложения» на стартовом экране')
+for const, old in [('DISCORD', 'https://discord.gg/artcraft'), ('ARTCRAFT_WEBSITE', 'https://getartcraft.com'),
+                   ('APP_PAGE', 'https://getartcraft.com/apps/photocraft'), ('TUTORIALS', 'https://getartcraft.com/tutorials'),
+                   ('GITHUB', 'https://github.com/storytold/photocraft'), ('ISSUES', 'https://github.com/storytold/photocraft/issues')]:
+    edit(U + 'links.rs', f'pub const {const}: &str = "{old}";', f'pub const {const}: &str = "{HOME_MARK}";', f'ссылка {const}')
+
+# 5. Значок в окне «О программе» и на стартовом экране — наш.
+edit(U + 'panels/brand.rs', 'assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png', 'assets/app-icon/ai-photo-mark-128.png', 'значок программы')
+
+# 6. Переводы: название программы и наши строки, которых нет в общем каталоге.
+i18n = os.environ.get('CRAFT_I18N_DIR', '')
+cat = pathlib.Path(i18n) / 'locales/ru/photocraft.tsv' if i18n else None
+if not cat or not cat.is_file():
+    sys.exit('prepare.py: CRAFT_I18N_DIR не задан или в нём нет locales/ru/photocraft.tsv — без него интерфейс был бы английским.')
+
+
+def rows(text):
+    for line in text.split('\n'):
+        if line.startswith('#') or line.count('\t') < 2:
+            continue
+        ctx, src, tr = line.split('\t', 2)
+        yield ctx, src, tr
+
+
+changed = added = 0
+for f in (cat, cat.with_name('common.tsv')):
+    if not f.is_file():
+        continue
+    lines = f.read_text(encoding='utf-8').split('\n')
+    for i, line in enumerate(lines):
+        if line.startswith('#') or line.count('\t') < 2:
+            continue
+        ctx, src, tr = line.split('\t', 2)
+        if UPSTREAM_NAME in tr:
+            lines[i] = '\t'.join([ctx, src, tr.replace(UPSTREAM_NAME, NAME)])
+            changed += 1
+    if f == cat:
+        have = {(c, s) for c, s, _ in rows('\n'.join(lines))}
+        common = cat.with_name('common.tsv')
+        if common.is_file():
+            have |= {(c, s) for c, s, _ in rows(common.read_text(encoding='utf-8'))}
+        extra = [(c, s, t.replace(UPSTREAM_NAME, NAME)) for c, s, t in rows((ROOT / 'studio/i18n/ru-extra.tsv').read_text(encoding='utf-8'))
+                 if t and (c, s) not in have]
+        extra += [e for e in [('', UPSTREAM_NAME, NAME)] if (e[0], e[1]) not in have and e[:2] not in {x[:2] for x in extra}]
+        if extra:
+            while lines and lines[-1] == '':
+                lines.pop()
+            lines += ['\t'.join(e) for e in extra] + ['']
+            added = len(extra)
+    f.write_text('\n'.join(lines), encoding='utf-8')
+done.append(f'+ переводы: название в {changed} строках, добавлено наших строк: {added}')
+
+print('prepare.py:', NAME)
+for d in done:
+    print('  ', d)

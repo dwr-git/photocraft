@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Russian names for the assistant's command search.
 
-Reads PhotoCraft's Russian UI catalog (crates/ui-egui/src/i18n/ru.tsv) and writes
+Reads PhotoCraft's Russian UI catalog ($CRAFT_I18N_DIR/locales/ru/{photocraft,common}.tsv) and writes
 studio/web/ru-labels.json:
 
     {"text": {"Curves…": "Кривые…", ...}, "id": {"file.saveAs": "Сохранить как…", ...}}
@@ -32,11 +32,14 @@ def unescape(s: str) -> str:
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
-    src = root / "crates/ui-egui/src/i18n/ru.tsv"
+    # The catalogs the build embeds (storytold/craft-i18n, prepared by studio/build/prepare.py): the app's first.
+    import os
+    i18n = Path(os.environ.get("CRAFT_I18N_DIR", "")) / "locales/ru"
+    sources = [i18n / "photocraft.tsv", i18n / "common.tsv"]
     dst = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "studio/web/ru-labels.json"
     text: dict[str, str] = {}
     ids: dict[str, str] = {}
-    for line in src.read_text(encoding="utf-8").splitlines():
+    for line in (l for src in sources if src.is_file() for l in src.read_text(encoding="utf-8").splitlines()):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         cols = line.split("\t")
