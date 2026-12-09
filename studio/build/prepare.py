@@ -151,6 +151,20 @@ for const, old in [('DISCORD', 'https://discord.gg/artcraft'), ('ARTCRAFT_WEBSIT
 # 5. Значок в окне «О программе» и на стартовом экране — наш.
 edit(U + 'panels/brand.rs', 'assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png', 'assets/app-icon/ai-photo-mark-128.png', 'значок программы')
 
+# 5a. Название программы в заголовках, окнах и сообщениях (имена файлов, ключи настроек и id не трогаем).
+for path, old in [
+    ('menus/native_menu.rs', 'pub const APP_NAME: &str = "PhotoCraft";'),
+    ('app/framework.rs', 'AppInfo { id: "photocraft", name: "PhotoCraft",'),
+    ('channel_titles.rs', 'let stable = "PhotoCraft";'),
+    ('os_window.rs', 'LaunchIdentity::Stable => "PhotoCraft",'),
+    ('dialogs/new_doc_ui.rs', '.app_name("PhotoCraft")'),
+    ('dialogs/alerts.rs', 'const TITLE: &str = "PhotoCraft";'),
+    ('dialogs/screen_picker.rs', 'ScreenColorPicker::new(&mut app.screen_pick, "PhotoCraft")'),
+    ('file_open.rs', 'Alert::new("PhotoCraft", msg)'),
+    ('prefs/prefs_ui/custom_rows.rs', 'RangeNotice { title: "PhotoCraft".into(),'),
+]:
+    edit(U + path, old, old.replace('"PhotoCraft"', f'"{NAME}"'), f'название: {path}')
+
 # 6. Переводы: название программы и наши строки, которых нет в общем каталоге.
 i18n = os.environ.get('CRAFT_I18N_DIR', '')
 cat = pathlib.Path(i18n) / 'locales/ru/photocraft.tsv' if i18n else None
