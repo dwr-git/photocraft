@@ -80,6 +80,35 @@ edit(U + 'dialogs.rs', GATE + '\n    if app.automation_input\n        && let Som
 edit(U + 'jobs_ui.rs', GATE + '\n    {\n        use craft::automation::control::result_reply;', '    {\n        use craft::automation::control::result_reply;',
      'ответ помощнику по окончании долгой операции')
 
+# В браузере нет связи с внешними агентами (она только у настольной программы): в ui.inspect о ней — пусто.
+edit(U + 'control/inspect.rs',
+     """    let status = app.services.agent_link.as_ref().map(|link| link.status().clone()).unwrap_or_default();
+    let switch = app.services.agent_switch.as_ref();
+    let mut v = json!(status);
+    if let Some(m) = v.as_object_mut() {
+        m.insert("mcpFlag".into(), json!(switch.is_some_and(|s| s.mcp_flag())));
+        m.insert("launcher".into(), json!(switch.is_some_and(|s| s.launcher())));
+    }
+    v
+""",
+     """    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let status = app.services.agent_link.as_ref().map(|link| link.status().clone()).unwrap_or_default();
+        let switch = app.services.agent_switch.as_ref();
+        let mut v = json!(status);
+        if let Some(m) = v.as_object_mut() {
+            m.insert("mcpFlag".into(), json!(switch.is_some_and(|s| s.mcp_flag())));
+            m.insert("launcher".into(), json!(switch.is_some_and(|s| s.launcher())));
+        }
+        v
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = app;
+        json!({})
+    }
+""", 'ui.inspect без связи с агентами')
+
 # 2. Мост страницы: window.__photocraftNative (studio/bridge/studio_bridge.rs — наш файл).
 W = 'apps/photocraft-web/src/'
 shutil.copyfile(ROOT / 'studio/bridge/studio_bridge.rs', ROOT / W / 'studio_bridge.rs')
