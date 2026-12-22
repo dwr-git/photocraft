@@ -260,7 +260,7 @@ fn page_saved(s: &mut Session, p: &Value) -> Result<Value> {
         if d.path.is_some() {
             d.path = Some(name.clone());
         }
-        std::sync::Arc::make_mut(&mut d.doc).name = name.clone();
+        std::sync::Arc::make_mut(d.doc_mut()).name.clone_from(&name);
     }
     Ok(json!({ "name": name }))
 }
