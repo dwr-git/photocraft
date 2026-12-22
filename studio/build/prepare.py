@@ -219,6 +219,58 @@ edit(_A, '        CommandSpec {\n            id: "actions.move",\n', '        Co
      '            run: from_journal,\n            journal: false,\n        },\n        CommandSpec {\n            id: "actions.move",\n', '«Запомни как действие»: команда')
 edit('crates/engine-core/src/inspect.rs', '        "active": s.active_index(),\n', '        "active": s.active_index(),\n        "journalLength": s.journal.len(),\n', '«Запомни как действие»: место в журнале')
 
+# 5e. Новые документы и слои — сразу с русскими именами; строка фона — «Фон» (в файле имя прежнее, как ждут другие программы).
+edit(U + 'app/files.rs', 'const UNTITLED: &str = "Untitled-1";', 'const UNTITLED: &str = "Без имени-1";', 'имя нового документа (1)')
+edit('crates/engine-core/src/cmd/file_cmds/paths.rs', 'pub fn untitled_name(base: &str, taken: impl Fn(&str) -> bool) -> String {\n',
+     'pub fn untitled_name(base: &str, taken: impl Fn(&str) -> bool) -> String {\n    let base = if base == "Untitled" { "Без имени" } else { base };\n', 'имя нового документа (2)')
+edit('crates/engine-core/src/cmd/edit_menu_cmds/presets.rs', '    name == "Untitled" || ', '    name.starts_with("Без имени") || name == "Untitled" || ', 'имя кисти из нового документа')
+edit('crates/doc/src/lib.rs', '    pub fn next_layer_name(&self, base: &str) -> String {\n', """    pub fn next_layer_name(&self, base: &str) -> String {
+        let base = match base {
+            "Layer" => "Слой",
+            "Group" => "Группа",
+            "Frame" => "Кадр",
+            "Gradient Fill" => "Градиентная заливка",
+            "Color Fill" => "Цветовая заливка",
+            "Pattern Fill" => "Заливка узором",
+            "Video Layer" => "Видеослой",
+            other => other,
+        };
+""", 'имена слоёв (1)')
+edit('crates/doc/src/lib.rs', 'layer.name.strip_prefix("Layer "))', 'layer.name.strip_prefix("Слой ").or_else(|| layer.name.strip_prefix("Layer ")))', 'имена слоёв (2)')
+edit('crates/doc/src/lib.rs', 'format!("Layer {}", highest.unwrap_or(0)', 'format!("Слой {}", highest.unwrap_or(0)', 'имена слоёв (3)')
+edit('crates/engine-core/src/cmd/extra_cmds.rs', 'map(|n| format!("Layer {n}")).find(|n| !taken.contains(n.as_str())).unwrap_or_else(|| "Layer".to_string())',
+     'map(|n| format!("Слой {n}")).find(|n| !taken.contains(n.as_str())).unwrap_or_else(|| "Слой".to_string())', 'имена слоёв (4)')
+edit('crates/engine-core/src/cmd/edit_cmds.rs', 'l.name = "Layer 0".into();', 'l.name = "Слой 0".into();', 'имена слоёв (5)')
+edit(U + 'panels/layers_tree.rs', 'if index_row { tl!("Index").to_string() } else { l.name.clone() }', 'if index_row { tl!("Index").to_string() } else if doc.is_background(l.id) { tl!("Background").to_string() } else { l.name.clone() }', 'строка «Фон»')
+
+# 5f. Файл сохранён на сервере под другим именем: документ получает это имя (`file.pageSaved`).
+edit(_A, 'fn stop(s: &mut Session, _p: &Value) -> Result<Value> {\n', """/// AI Фото: `file.pageSaved {from, name}` — the page kept the document saved as `from` under `name`; the document takes that name.
+fn page_saved(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "file.pageSaved";
+    let text = |key: &str| p.get(key).and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
+    let (Some(from), Some(name)) = (text("from"), text("name")) else {
+        return Err(bad(CMD, "\\"from\\" and \\"name\\" are required"));
+    };
+    let file = |path: &str| path.rsplit(['/', '\\\\']).next().unwrap_or(path).to_string();
+    let found = s.documents().iter().find(|d| d.path.as_deref().map(file).is_some_and(|n| n == from) || d.doc.name == from).map(|d| d.doc.id);
+    let Some(id) = found else {
+        return Err(bad(CMD, "no such document"));
+    };
+    if let Some(d) = s.document_mut(id) {
+        if d.path.is_some() {
+            d.path = Some(name.clone());
+        }
+        std::sync::Arc::make_mut(&mut d.doc).name = name.clone();
+    }
+    Ok(json!({ "name": name }))
+}
+
+fn stop(s: &mut Session, _p: &Value) -> Result<Value> {
+""", 'имя сохранённого файла: действие')
+edit(_A, '        CommandSpec {\n            id: "actions.fromJournal",\n', '        CommandSpec {\n            id: "file.pageSaved",\n            label: "Saved by the Page",\n'
+     '            menu: &[],\n            shortcut: None,\n            params: r##"{"from":str, "name":str} → {name}"##,\n            enabled: always,\n'
+     '            run: page_saved,\n            journal: false,\n        },\n        CommandSpec {\n            id: "actions.fromJournal",\n', 'имя сохранённого файла: команда')
+
 # 6. Переводы: название программы и наши строки, которых нет в общем каталоге.
 i18n = os.environ.get('CRAFT_I18N_DIR', '')
 cat = pathlib.Path(i18n) / 'locales/ru/photocraft.tsv' if i18n else None

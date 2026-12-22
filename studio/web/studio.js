@@ -1425,6 +1425,13 @@
   async function watchDocuments() {
     for (;;) {
       await sleep(2500);
+      if (!document.hidden && !busy && PC.ready()) {
+        try {
+          const s = (await PC.call('ui.inspect')).session;
+          const cur = s && s.active != null ? s.documents[s.active] : null;
+          document.title = cur && cur.name ? `${cur.name}${cur.dirty ? ' •' : ''} — AI Фото` : 'AI Фото';
+        } catch { /* редактор занят */ }
+      }
       if (CFG.suggestOnOpen === false || document.hidden || busy || hinting || !PC.ready()) continue;
       try {
         const ui = await PC.call('ui.inspect');
@@ -1794,8 +1801,12 @@
         const r = await upload(name, bytes, overwrite);
         mine.add(r.name);
         last = r.name;
-        if (r.name !== appName) alias.set(appName, r.name); else alias.delete(appName);
         confirmSaved(d);
+        // Вкладка редактора получает имя файла на сервере; если не вышло — помним, под каким именем он лежит.
+        if (r.name !== appName) {
+          const renamed = await PC.exec('file.pageSaved', { from: appName, name: r.name }).then(() => true, () => false);
+          if (renamed) alias.delete(appName); else alias.set(appName, r.name);
+        } else alias.delete(appName);
         // Копия в браузере больше не нужна, если это тот же файл.
         Recovery.get().then((c) => { if (c && (c.name === r.name || c.name === appName)) Recovery.clear(); });
         toast('Сохранено в «Моих файлах»: «' + r.name + '»');
