@@ -131,6 +131,23 @@ function studio_act_tools(): array
         [
             'type' => 'function',
             'function' => [
+                'name' => 'save_file',
+                'description' => 'Сохранить или экспортировать документ в файл: psd (со слоями), png, jpg, webp, gif, tiff. Только если пользователь попросил сохранить.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'format' => ['type' => 'string', 'enum' => ['psd', 'png', 'jpg', 'webp', 'gif', 'tiff']],
+                        'name' => ['type' => 'string', 'description' => 'Имя файла без расширения (по умолчанию — имя документа)'],
+                        'quality' => ['type' => 'integer', 'description' => '1–100, для jpg и webp (по умолчанию 90)'],
+                        'where' => ['type' => 'string', 'enum' => ['server', 'computer'], 'description' => 'server — «Мои файлы» (по умолчанию); computer — скачать на компьютер'],
+                    ],
+                    'required' => ['format'],
+                ],
+            ],
+        ],
+        [
+            'type' => 'function',
+            'function' => [
                 'name' => 'save_as_action',
                 'description' => 'Сохранить сделанные шаги как экшен AI Фото (Окно › Экшены), чтобы повторять одной кнопкой или применять к другим фото. '
                     . 'Вызывай, когда пользователь просит «запомни», «сохрани как действие», «сделай так же потом».',
@@ -229,9 +246,7 @@ function studio_system_prompt(string $mode): string
 
 Твои инструменты (других нет — ни computer_use, ни кликов по координатам):
 {$catalog}
-Вызывай их штатно. Если штатный вызов недоступен, напиши вызов текстом, по одному блоку на вызов:
-<tool_call><function=ИМЯ><parameter=КЛЮЧ>ЗНАЧЕНИЕ</parameter></function></tool_call>
-Значения-объекты и списки пиши в JSON. После блока ничего не пиши — дождись результата.
+Вызывай их штатно. Не показывай пользователю код, JSON и имена команд: он их не поймёт. Вызвал инструмент — дождись результата.
 TXT;
 
     if ($mode === 'act') {
@@ -258,6 +273,21 @@ TXT;
   а что поправить, и только потом действуй. Не начинай с нуля, если можно улучшить то, что есть.
 - Удаление, закрытие и сброс панель может подтвердить у пользователя; если пользователь отказал — не повторяй это действие,
   а спроси, как поступить.
+Рисование и вёрстка — готовые рецепты (команды проверены, find_commands для них не нужен; координаты в пикселях, начало — левый верхний угол):
+- Новый документ: run_command file.new {"width":1200,"height":800}
+- Фон-градиент (небо): layer.newFillLayer.gradient {"from":"#4aa3e0","to":"#cdeafa","angle":-90}. Сплошной фон: layer.newFillLayer.solidColor {"color":"#ffffff"}
+- Фигуры (каждая — отдельный слой, порядок снизу вверх): shape.create {"kind":"ellipse","rect":[880,90,180,180],"fill":"#ffd21f","name":"Солнце"};
+  kind: rect, roundedRect (radii), ellipse, triangle, polygon (sides), star (sides, starRatio). Линия или луч: {"kind":"line","from":[970,60],"to":[970,10],"weight":8,"fill":"#ffd21f"}
+  Произвольный контур: {"kind":"path","path":{"subpaths":[{"closed":true,"knots":[[100,500],[300,300],[500,500]]}]},"fill":"#335522"}
+- Градиент в фигуре: "fill":{"gradient":{"stops":[[0,"#ffee88"],[1,"#ff9900"]],"angle":90,"style":"linear"}}. Обводка: "stroke":{"width":4,"color":"#000000"}
+- Текст: type.create {"x":120,"y":160,"text":"Привет","size":80,"font":"PT Sans","color":"#ffffff"}; абзац — "box":[x,y,ширина,высота]
+  Шрифты с кириллицей: Inter, PT Sans, PT Serif, Roboto, Open Sans, Montserrat, Oswald, Rubik, Unbounded, Comfortaa, Playfair Display, Merriweather,
+  Lobster, Pacifico, Caveat, Marck Script, Bad Script, Amatic SC, Neucha, Russo One, Yeseva One, Poiret One, Press Start 2P,
+  Liberation Sans (как Arial), Liberation Serif (как Times New Roman), Carlito (как Calibri).
+- Кисть: сначала layer.new.layer {"name":"Рисунок"}, потом paint.stroke {"points":[[100,700],[400,650]],"size":30,"color":"#ff0000","hardness":1}
+- Много похожих деталей (лучи, листья, окна) — отдельными вызовами shape.create в одном ответе, до 10 за раз.
+- Слой выше или ниже, имя, непрозрачность: find_commands «порядок слоёв», «непрозрачность».
+Сохранить или экспортировать, если просят, — save_file (не говори, что не умеешь).
 Экшены: попросили «запомни это», «сохрани как действие» — save_as_action с понятным именем; «сделай так же со всеми
 открытыми фото» — apply_action_to_open_documents. После save_as_action скажи, где его найти (Окно › Экшены).
 - Если команда вернула ошибку — не повторяй вслепую: прочитай ошибку, поправь параметры или объясни, что мешает.

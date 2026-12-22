@@ -12,7 +12,7 @@
 //   AI_PHOTOSHOP_MODEL       модель помощника (по умолчанию GLOBAL_MODEL)
 //   AI_PHOTOSHOP_CONTEXT     размер контекста (по умолчанию GLOBAL_MODEL_CONTEXT или 32768)
 //   AI_PHOTOSHOP_TIMEOUT     сколько секунд ждать ответа модели (по умолчанию 180)
-//   AI_PHOTOSHOP_MAX_TOKENS  максимум токенов в ответе (по умолчанию 2048)
+//   AI_PHOTOSHOP_MAX_TOKENS  максимум токенов в ответе (по умолчанию 4096)
 //
 // Если в .env остались переменные со старым именем PHOTOCRAFT_…, они тоже работают.
 
@@ -57,5 +57,5 @@ return [
     // Модель и время ожидания (адрес и модель досчитываются в assistant.php
     // после подключения config.php системы).
     'timeout'         => (int)studio_env('AI_PHOTOSHOP_TIMEOUT', '180'),
-    'max_tokens'      => (int)studio_env('AI_PHOTOSHOP_MAX_TOKENS', '2048'),
+    'max_tokens'      => (int)studio_env('AI_PHOTOSHOP_MAX_TOKENS', '4096'),
 ];

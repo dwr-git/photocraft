@@ -55,17 +55,23 @@ jobs:
       - name: Проверить JavaScript панели
         run: node --check studio/web/studio.js && node --check studio/web/config.js
 
-      - name: Переводы интерфейса (storytold/craft-i18n, ревизия из craft-i18n.rev)
+      - name: Переводы интерфейса (storytold/craft-i18n, ревизия из studio/I18N_REV)
         run: |
           git clone -q https://github.com/storytold/craft-i18n "$RUNNER_TEMP/craft-i18n"
-          git -C "$RUNNER_TEMP/craft-i18n" checkout -q "$(cat craft-i18n.rev)"
+          git -C "$RUNNER_TEMP/craft-i18n" checkout -q "$(cat studio/I18N_REV)"
+
+      - name: Шрифты с кириллицей (storytold/craft-fonts и google/fonts, SIL OFL)
+        run: |
+          git clone -q https://github.com/storytold/craft-fonts "$RUNNER_TEMP/craft-fonts"
+          git -C "$RUNNER_TEMP/craft-fonts" checkout -q "$(cat studio/FONTS_REV)"
+          python3 studio/build/fonts.py "$RUNNER_TEMP/craft-fonts" "$RUNNER_TEMP/web-fonts"
 
       - name: Номер сборки в описании
         run: sed -i "0,/^## Сборка [0-9]* —/s//## Сборка ${AI_PHOTOSHOP_BUILD} —/" studio/CHANGES.ru.md
 
       - name: Собрать сайт
         run: |
-          export CRAFT_I18N_DIR="$RUNNER_TEMP/craft-i18n" CRAFT_I18N_REQUIRED=1
+          export CRAFT_I18N_DIR="$RUNNER_TEMP/craft-i18n" CRAFT_I18N_REQUIRED=1 PHOTOCRAFT_WEB_FONTS_DIR="$RUNNER_TEMP/web-fonts"
           studio/build/package.sh
 
       - name: Сохранить zip в Artifacts

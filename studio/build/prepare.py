@@ -146,7 +146,7 @@ if 'fn footer_links() -> [StartLink; 1]' not in s:
 for const, old in [('DISCORD', 'https://discord.gg/artcraft'), ('ARTCRAFT_WEBSITE', 'https://getartcraft.com'),
                    ('APP_PAGE', 'https://getartcraft.com/apps/photocraft'), ('TUTORIALS', 'https://getartcraft.com/tutorials'),
                    ('GITHUB', 'https://github.com/storytold/photocraft'), ('ISSUES', 'https://github.com/storytold/photocraft/issues')]:
-    edit(U + 'links.rs', f'pub const {const}: &str = "{old}";', f'pub const {const}: &str = "{HOME_MARK}";', f'ссылка {const}')
+    edit(U + 'links.rs', f'pub const {const}: &str = "{old}";', f'pub const {const}: &str = "{"https://studio.invalid/bug" if const == "ISSUES" else HOME_MARK}";', f'ссылка {const}')
 
 # 5. Значок в окне «О программе» и на стартовом экране — наш.
 edit(U + 'panels/brand.rs', 'assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png', 'assets/app-icon/ai-photo-mark-128.png', 'значок программы')
@@ -163,7 +163,7 @@ for path, old in [
     ('file_open.rs', 'Alert::new("PhotoCraft", msg)'),
     ('prefs/prefs_ui/custom_rows.rs', 'RangeNotice { title: "PhotoCraft".into(),'),
 ]:
-    edit(U + path, old, old.replace('"PhotoCraft"', f'"{NAME}"'), f'название: {path}')
+    edit(U + path, old, old.replace('"PhotoCraft"', f'"{NAME}"'), f'название: {path}', 2 if path == 'app/framework.rs' else 1)
 
 # 6. Переводы: название программы и наши строки, которых нет в общем каталоге.
 i18n = os.environ.get('CRAFT_I18N_DIR', '')

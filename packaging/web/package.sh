@@ -107,6 +107,20 @@ if [ -n "${PHOTOCRAFT_WEB_FONTS_DIR:-}" ]; then
   done
   echo "served fonts: $(grep -cvE '^[[:space:]]*(#|$)' "$FONTS_MANIFEST") manifest lines from $PHOTOCRAFT_WEB_FONTS_DIR"
 fi
+# Every module a script in the site imports by a relative path must ship with it, next to that
+# script: a missing one is a 404 that leaves the page on "Loading" (issue #17118).
+imports=0
+while IFS= read -r js; do
+  while IFS= read -r spec; do
+    [[ -n "$spec" ]] || continue
+    if [[ ! -f "$(dirname "$js")/$spec" ]]; then
+      echo "error: ${js#"$WORK/$NAME/"} imports $spec, which is not in the site" >&2
+      exit 1
+    fi
+    imports=$((imports + 1))
+  done < <(grep -oE "(from|import)[[:space:]]*\(?[[:space:]]*['\"]\.\.?/[^'\"]+['\"]" "$js" | sed -E "s/^[^'\"]*['\"]//; s/['\"]$//" | sort -u || true)
+done < <(find "$WORK/$NAME" -type f -name '*.js')
+echo "relative module imports: $imports, all in the site"
 largest=0
 while IFS= read -r file; do
   bytes=$(size "$file")
