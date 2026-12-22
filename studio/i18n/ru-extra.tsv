@@ -5282,7 +5282,7 @@ shape	Appearance	Оформление
 	Stroke preview	Просмотр мазка
 	Invalid Zoom	Недопустимый масштаб
 	Drawn on the CPU: {reason}. Click for System Info.	Рисует процессор: {reason}. Щёлкните, чтобы открыть сведения о системе.
-	CPU Rendering	Рисует процессор
+	CPU Rendering	Без видеокарты
 	Choose a gradient file to save.	Выберите файл градиента для сохранения.
 	Untitled Gradients.GRD	Градиенты без имени.GRD
 	Gradients (*.GRD)	Градиенты (*.GRD)
@@ -6455,3 +6455,4 @@ shape	Appearance	Оформление
 	there is no selection to restore	нечего восстанавливать: выделения не было
 	there is no transform to repeat	нет трансформирования, которое можно повторить
 	this document isn't smart object contents	этот документ — не содержимое смарт-объекта
+@id	help.discord	Все приложения

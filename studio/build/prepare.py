@@ -128,6 +128,11 @@ edit(W + 'web.rs',
      'сохранения — странице')
 edit(W + 'web.rs', 'write_unconfirmed: true,', 'write_unconfirmed: false,', 'сохранённый документ считается сохранённым')
 
+# 3a. Картинки через буфер обмена компьютера: браузер отдаёт их только странице, она передаёт редактору.
+edit(W + 'web.rs', '        cursor_pos: Some(cursor_pos),\n', '        cursor_pos: Some(cursor_pos),\n'
+     '        clipboard_set_image: Some(Box::new(crate::studio_bridge::clipboard_set)),\n        clipboard_get_image: Some(Box::new(crate::studio_bridge::clipboard_get)),\n',
+     'картинки через буфер обмена')
+
 # 4. Наружу программа не ссылается: на стартовом экране — только «Все приложения».
 edit(U + 'canvas/start_screen.rs',
      'fn links() -> [StartLink; 2] {\n    [\n        StartLink::command(tl!("Home"), Some(IconId::new("home")), "window.home").selected(true),\n'
@@ -147,6 +152,10 @@ for const, old in [('DISCORD', 'https://discord.gg/artcraft'), ('ARTCRAFT_WEBSIT
                    ('APP_PAGE', 'https://getartcraft.com/apps/photocraft'), ('TUTORIALS', 'https://getartcraft.com/tutorials'),
                    ('GITHUB', 'https://github.com/storytold/photocraft'), ('ISSUES', 'https://github.com/storytold/photocraft/issues')]:
     edit(U + 'links.rs', f'pub const {const}: &str = "{old}";', f'pub const {const}: &str = "{"https://studio.invalid/bug" if const == "ISSUES" else HOME_MARK}";', f'ссылка {const}')
+
+# 4a. В «Справке» — «Все приложения» и «Сообщить о проблеме», без сайтов исходного проекта.
+for row in ('("help.website", "PhotoCraft Website", &["Help"], None)', '("help.artcraftWebsite", "ArtCraft Website", &["Help"], None)', '("help.github", "PhotoCraft on GitHub", &["Help"], None)'):
+    edit('crates/engine-core/src/shell_commands.rs', row, row.replace('&["Help"]', '&[]'), 'справка: ' + row.split('"')[1])
 
 # 5. Значок в окне «О программе» и на стартовом экране — наш.
 edit(U + 'panels/brand.rs', 'assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png', 'assets/app-icon/ai-photo-mark-128.png', 'значок программы')

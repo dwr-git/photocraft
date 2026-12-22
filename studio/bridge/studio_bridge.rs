@@ -9,6 +9,11 @@
 //!
 //! Saves: `takes(path, bytes)` asks the page's `window.STUDIO_SAVES(path, bytes)`; true means the page
 //! keeps the file («Мои файлы» on the server) and nothing is downloaded.
+//!
+//! Clipboard images: a browser hands an image from another program only to the page's `paste` event, so the page
+//! passes it in with `setClipboardImage(width, height, rgba)` and then runs Paste, which reads it from here as the
+//! desktop app reads the system clipboard. A copy made in the editor goes out through the page's
+//! `window.__studioClipboardWrite(width, height, rgba)`.
 
 use std::sync::mpsc::{Sender, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -24,6 +29,25 @@ const TIMEOUT_MS: f64 = 120_000.0;
 const MAX_OPEN_BYTES: u32 = 1 << 30;
 
 type Inbox = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
+
+/// The largest image the page may pass in, in bytes of RGBA.
+const MAX_IMAGE_BYTES: usize = 1 << 30;
+
+/// The image on the system clipboard, as far as the page knows it: width, height, RGBA.
+static CLIPBOARD: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
+
+/// Editor to system clipboard; the copy is remembered, so pasting it back in the editor stays lossless.
+pub fn clipboard_set(width: u32, height: u32, rgba: &[u8]) -> Result<(), String> {
+    *CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = Some((width, height, rgba.to_vec()));
+    let put = js_sys::Function::new_with_args("w,h,rgba", "const f = window.__studioClipboardWrite; if (typeof f === 'function') f(w, h, rgba);");
+    let _ = put.call3(&JsValue::NULL, &JsValue::from_f64(f64::from(width)), &JsValue::from_f64(f64::from(height)), &js_sys::Uint8Array::from(rgba).into());
+    Ok(())
+}
+
+/// System clipboard to editor: what the page passed in last.
+pub fn clipboard_get() -> Result<Option<(u32, u32, Vec<u8>)>, String> {
+    Ok(CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner).clone())
+}
 
 /// Whether the page took the save of `bytes` to `path`.
 pub fn takes(path: &str, bytes: &[u8]) -> bool {
@@ -84,11 +108,26 @@ pub fn install(tx: Sender<ControlRequest>, ctx: egui::Context, inbox: Inbox) {
         open_ctx.request_repaint();
         true
     });
+    let set_image = Closure::<dyn FnMut(u32, u32, js_sys::Uint8Array) -> bool>::new(|width: u32, height: u32, rgba: js_sys::Uint8Array| {
+        let expected = (width as usize).checked_mul(height as usize).and_then(|n| n.checked_mul(4));
+        if width == 0 || height == 0 || expected != Some(rgba.length() as usize) || rgba.length() as usize > MAX_IMAGE_BYTES {
+            return false;
+        }
+        *CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = Some((width, height, rgba.to_vec()));
+        true
+    });
+    let clear_image = Closure::<dyn FnMut()>::new(|| {
+        *CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    });
     let api = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(&api, &JsValue::from_str("setClipboardImage"), set_image.as_ref().unchecked_ref());
+    let _ = js_sys::Reflect::set(&api, &JsValue::from_str("clearClipboardImage"), clear_image.as_ref().unchecked_ref());
     let _ = js_sys::Reflect::set(&api, &JsValue::from_str("call"), call.as_ref().unchecked_ref());
     let _ = js_sys::Reflect::set(&api, &JsValue::from_str("open"), open.as_ref().unchecked_ref());
     let _ = js_sys::Reflect::set(&window, &JsValue::from_str("__photocraftNative"), &api);
     // The page lives as long as the app: the closures are never dropped.
     call.forget();
+    set_image.forget();
+    clear_image.forget();
     open.forget();
 }

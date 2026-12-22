@@ -1423,9 +1423,9 @@
   // выполняется его «Вставить» — новый слой, а без документа — новый документ, как в Photoshop.
   const native = () => window.__photocraftNative;
   const fromPanel = (e) => root.contains(e.target);
-  // Свежий редактор сам вставляет и копирует картинки через буфер обмена; перехват нужен только старому мосту.
   const pageClipboard = () => { const n = native(); return !!(n && typeof n.setClipboardImage === 'function'); };
-  const editingText = () => { try { return !!native().wantsKeyboard(); } catch { return false; } };
+  // Поле ввода внутри редактора: пока оно активно, eframe держит фокус на своём скрытом input.
+  const editingText = () => { const a = document.activeElement; return !!a && !root.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
   let pasteCommand = null;   // какую вставку просили с клавиатуры
   let pasteTimer = 0;
   let clipMirrored = false;  // последняя копия из редактора дошла до системного буфера
