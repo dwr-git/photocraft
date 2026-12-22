@@ -1428,6 +1428,7 @@
   const editingText = () => { const a = document.activeElement; return !!a && !root.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
   let pasteCommand = null;   // какую вставку просили с клавиатуры
   let pasteTimer = 0;
+  let holdV = false;         // V нажата вместе с Ctrl и отдана странице, а не редактору
   let clipMirrored = false;  // последняя копия из редактора дошла до системного буфера
 
   function toast(text, error) {
@@ -1464,10 +1465,18 @@
     if (editingText()) return; // в текстовом поле редактора Ctrl+V вставляет текст
     pasteCommand = e.shiftKey ? 'edit.pasteSpecial.pasteInPlace' : 'edit.paste';
     // Редактор не должен вставлять сам: содержимое буфера придёт следом, в событии paste.
+    // Отпускание V он тоже считает вставкой — не отдаём и его, иначе слой вставится дважды.
     e.stopImmediatePropagation();
+    holdV = true;
     clearTimeout(pasteTimer);
     // Если браузер так и не пришлёт paste — вставляем то, что скопировано внутри редактора.
     pasteTimer = setTimeout(() => { if (pasteCommand) { const id = pasteCommand; pasteCommand = null; runPaste(id); } }, 600);
+  }, true);
+
+  window.addEventListener('keyup', (e) => {
+    if (!holdV || e.code !== 'KeyV') return;
+    holdV = false;
+    e.stopImmediatePropagation();
   }, true);
 
   window.addEventListener('paste', (e) => {

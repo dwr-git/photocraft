@@ -157,6 +157,8 @@ for const, old in [('DISCORD', 'https://discord.gg/artcraft'), ('ARTCRAFT_WEBSIT
 for row in ('("help.website", "PhotoCraft Website", &["Help"], None)', '("help.artcraftWebsite", "ArtCraft Website", &["Help"], None)', '("help.github", "PhotoCraft on GitHub", &["Help"], None)'):
     edit('crates/engine-core/src/shell_commands.rs', row, row.replace('&["Help"]', '&[]'), 'справка: ' + row.split('"')[1])
 
+edit('crates/engine-core/src/shell_commands.rs', '"Join the ArtCraft Discord…"', '"Все приложения"', 'справка: «Все приложения»')
+
 # 5. Значок в окне «О программе» и на стартовом экране — наш.
 edit(U + 'panels/brand.rs', 'assets/app-icon/hicolor/128x128/apps/ai.storyteller.photocraft.png', 'assets/app-icon/ai-photo-mark-128.png', 'значок программы')
 
@@ -213,7 +215,10 @@ for f in (cat, cat.with_name('common.tsv')):
         if line.startswith('#') or line.count('\t') < 2:
             continue
         ctx, src, tr = line.split('\t', 2)
-        if 'Discord' in src and ctx == '':
+        if ctx == '@id' and src == 'help.discord':
+            lines[i] = '\t'.join([ctx, src, 'Все приложения'])
+            changed += 1
+        elif 'Discord' in src and ctx == '':
             # Ссылка на сообщество исходного проекта у нас ведёт на главную страницу со всеми приложениями.
             tr = 'Все\\nприложения' if '\\n' in src else 'Все приложения'
             lines[i] = '\t'.join([ctx, src, tr])
