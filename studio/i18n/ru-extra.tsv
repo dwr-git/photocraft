@@ -6316,3 +6316,142 @@ shape	Appearance	Оформление
 	Preview failed	Просмотр не удался
 	Smaller Thumbnails	Миниатюры меньше
 	Larger Thumbnails	Миниатюры крупнее
+	32-bit Preview Options apply to 32-bit documents	Параметры просмотра 32 бит — только для 32-битных документов
+	Bitmap needs a Grayscale image (Image › Mode › Grayscale first) (the document is Rgb)	Для режима «Битовый формат» нужно изображение в градациях серого (Изображение › Режим › Градации серого)
+	Color Table needs an Indexed Color image (the document is Rgb)	«Таблица цветов» работает с индексированными цветами
+	Duotone needs a Grayscale image (Image › Mode › Grayscale first) (the document is Rgb)	Для дуплекса нужно изображение в градациях серого (Изображение › Режим › Градации серого)
+	Merge Channels needs at least three open grayscale documents of the same size	Для объединения каналов нужно не менее трёх открытых документов в градациях серого одного размера
+	Pixel layers have no content options	У пиксельных слоёв нет параметров содержимого
+	Trap needs a CMYK document (Image › Mode › CMYK Color)	Для треппинга нужен документ CMYK (Изображение › Режим › CMYK)
+	a group can't be framed	группу нельзя поместить в кадр
+	a layer mask is the target	выбрана маска слоя
+	a painting symmetry is already on	симметрия рисования уже включена
+	active layer is not a shape layer	активный слой — не фигура
+	an artboard is selected	выбрана монтажная область
+	empty path	пустой контур
+	face detection isn't available in the browser version of PhotoCraft; use the desktop app	поиск лиц в браузере недоступен
+	layer "Background" has no layer mask	у слоя «Background» нет маски
+	make a selection around what to remove	выделите область вокруг того, что нужно удалить
+	more than one layer is selected	выбрано несколько слоёв
+	no active layer	слой не выбран — щёлкните слой на панели «Слои»
+	no active painting symmetry	симметрия рисования не включена
+	no data sets in document	в документе нет наборов данных
+	no document	нет документа
+	no document open	нет открытого документа
+	no earlier state	более раннего состояния нет
+	no filter applied yet	фильтр ещё не применялся
+	no history to purge	история пуста
+	no later state	более позднего состояния нет
+	no layer has effects	ни у одного слоя нет эффектов
+	no layer has effects or smart filters	ни у одного слоя нет эффектов или смарт-фильтров
+	no layer selected	слой не выбран
+	no layer style has been copied	стиль слоя не скопирован
+	no layers to align	нет слоёв для выравнивания
+	no other document is open	других открытых документов нет
+	no pattern in the file	в файле нет узоров
+	no pattern selected	узор не выбран
+	no patterns	узоров нет
+	no selected layer has layer effects to rasterize	у выбранных слоёв нет эффектов для растрирования
+	no selection	ничего не выделено
+	no selection or layer mask	нет ни выделения, ни маски слоя
+	no shape attributes have been copied	атрибуты фигуры не скопированы
+	no shape fill copied	заливка фигуры не скопирована
+	no shape stroke copied	обводка фигуры не скопирована
+	no styles	стилей нет
+	no such layer	такого слоя нет
+	no such path	такого контура нет
+	no timeline (create one first)	нет шкалы времени (сначала создайте её)
+	no variables in document	в документе нет переменных
+	none of the selected layers has anything to rasterize	в выбранных слоях нечего растрировать
+	not available in Bitmap mode	недоступно в режиме «Битовый формат»
+	not available in Indexed Color	недоступно для индексированных цветов
+	not available in Indexed Color mode	недоступно в режиме «Индексированные цвета»
+	not available in Multichannel mode	недоступно в многоканальном режиме
+	not available in the browser	недоступно в браузере
+	not available in the current state	сейчас недоступно
+	not available on the web (no file system)	недоступно в браузере
+	not available while a mask or channel is targeted	недоступно, пока выбраны маска или канал
+	nothing to fade	нечего ослаблять
+	nothing to purge	нечего удалять
+	nothing to redo	нечего повторять
+	nothing to undo	нечего отменять
+	release the type layer from its path first	сначала снимите текст с контура
+	select a layer	выберите слой
+	select a layer group	выберите группу слоёв
+	select a path or shape layer first	сначала выберите контур или слой-фигуру
+	select a shape or type layer	выберите фигуру или текстовый слой
+	select a single layer: this command works on one layer at a time	выберите один слой: команда работает с одним слоем
+	select a type layer	выберите текстовый слой
+	select a video layer	выберите видеослой
+	select an artboard (or a layer inside one)	выберите монтажную область или слой в ней
+	select one or more layers	выберите один или несколько слоёв
+	select only one layer group	выберите только одну группу слоёв
+	select the area to move first	сначала выделите область, которую нужно переместить
+	select the area to patch first	сначала выделите область для заплатки
+	select three or more layers to distribute	для распределения выберите не менее трёх слоёв
+	select two or more layers	выберите не менее двух слоёв
+	select two or more layers to link	для связи выберите не менее двух слоёв
+	select two or more pixel layers in the Layers panel	выберите не менее двух пиксельных слоёв на панели «Слои»
+	shape has no fill	у фигуры нет заливки
+	shape has no stroke	у фигуры нет обводки
+	slices are locked (View › Lock Slices)	фрагменты закреплены (Просмотр › Закрепить фрагменты)
+	the Background layer can't go into a group	фоновый слой нельзя поместить в группу
+	the Frame tool does not work in Bitmap mode	инструмент «Кадр» не работает в режиме «Битовый формат»
+	the Frame tool does not work in Indexed Color mode	инструмент «Кадр» не работает с индексированными цветами
+	the History Brush source was deleted: set a new source in the History panel	источник архивной кисти удалён: выберите новый на панели «История»
+	the Measurement Log is empty	журнал измерений пуст
+	the Swatches panel is empty	панель «Образцы» пуста
+	the active layer has no layer mask	у активного слоя нет маски
+	the active layer has no pixels	на активном слое нет пикселов
+	the active layer has no pixels to move	на активном слое нечего перемещать
+	the active layer is a Pixel layer, not a smart object	активный слой — пиксельный, а не смарт-объект
+	the active layer is not a gradient fill layer	активный слой — не градиентная заливка
+	the active layer is not a group	активный слой — не группа
+	the active layer is not a linked smart object	активный слой — не связанный смарт-объект
+	the active layer is not a shape layer	активный слой — не фигура
+	the active layer is not a smart object	активный слой — не смарт-объект
+	the active layer is not a type layer	активный слой — не текст
+	the clipboard is empty	буфер обмена пуст
+	the current state is the only state	других состояний нет
+	the document already has a Background layer	в документе уже есть фоновый слой
+	the document has a running background job	в документе идёт фоновая операция
+	the document has never been saved	документ ещё ни разу не сохраняли
+	the document has no Background layer	в документе нет фонового слоя
+	the document has no alpha channels	в документе нет альфа-каналов
+	the document has no artboards	в документе нет монтажных областей
+	the document has no layer comps	в документе нет композиций слоёв
+	the document has no layer groups	в документе нет групп слоёв
+	the document has no layers	в документе нет слоёв
+	the document has no linked smart object	в документе нет связанных смарт-объектов
+	the document has no notes	в документе нет заметок
+	the document has no smart object	в документе нет смарт-объектов
+	the document has no spot channels	в документе нет плашечных каналов
+	the document has no type layers	в документе нет текстовых слоёв
+	the document has no user or layer-based slices	в документе нет фрагментов
+	the document has no visible adjustment layers to export	в документе нет видимых корректирующих слоёв
+	the history holds only one state	в истории только одно состояние
+	the layer has no layer effects	у слоя нет эффектов
+	the layer has no layer mask	у слоя нет маски
+	the layer has nothing to rasterize	на слое нечего растрировать
+	the layer is a smart object	слой — смарт-объект
+	the layer is already a frame	слой уже в кадре
+	the layer is already a smart object	слой уже смарт-объект
+	the layer is in a locked group	слой в закреплённой группе
+	the oldest state can't be deleted	самое раннее состояние удалить нельзя
+	the selected layers are not linked	выбранные слои не связаны
+	the shape layer is hidden	слой-фигура скрыт
+	the smart object has no filter mask	у смарт-объекта нет маски фильтра
+	the smart object has no smart filters	у смарт-объекта нет смарт-фильтров
+	the smart object is embedded	смарт-объект встроенный
+	the smart object is locked (Lock All)	смарт-объект закреплён
+	the target layer has no layer mask	у этого слоя нет маски
+	the type layer is already paragraph text	это уже абзацный текст
+	the type layer is already point text	это уже текст от точки
+	the type layer is area type; release it from its path first	текст в области: сначала снимите его с контура
+	the type layer is not on a path	текст не привязан к контуру
+	the type layer is path text	это текст по контуру
+	there are no swatch groups	групп образцов нет
+	there is no selection	ничего не выделено
+	there is no selection to restore	нечего восстанавливать: выделения не было
+	there is no transform to repeat	нет трансформирования, которое можно повторить
+	this document isn't smart object contents	этот документ — не содержимое смарт-объекта

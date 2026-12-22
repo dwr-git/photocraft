@@ -165,6 +165,21 @@ for path, old in [
 ]:
     edit(U + path, old, old.replace('"PhotoCraft"', f'"{NAME}"'), f'название: {path}', 2 if path == 'app/framework.rs' else 1)
 
+# 5b. Щелчок «Перемещением» по фону снимал выбор со всех слоёв, и следующая кисть отвечала «слой не выбран».
+# Выбираем слой под указателем (в том числе закреплённый фон).
+edit(U + 'canvas/tools/move_tool.rs',
+     '                    if !mods.shift {\n                        let _ = app.run("select.deselectLayers", json!({}));\n                    }',
+     '                    if !mods.shift {\n                        let under = app.run("layer.pickAt", json!({"x": p[0], "y": p[1], "list": true})).ok().and_then(|v| v["layers"][0]["layer"].as_u64());\n'
+     '                        let _ = match under {\n                            Some(id) => app.run("layer.select", json!({"layer": id, "mode": "replace"})),\n'
+     '                            None => app.run("select.deselectLayers", json!({})),\n                        };\n                    }',
+     'щелчок по фону выбирает фон')
+
+# 5c. Отказы команд («command `…` is not available right now: no active layer») — по-русски и без имени команды.
+edit(U + 'app/commands.rs', '    translated_refusal(error).unwrap_or_else(|| error.to_string())\n',
+     '    if let Some((_, reason)) = error.rsplit_once(" is not available right now: ") {\n        let shown = tl!(reason);\n        if shown != reason {\n'
+     '            return format!("Сейчас недоступно: {shown}");\n        }\n    }\n    translated_refusal(error).unwrap_or_else(|| error.to_string())\n', 'отказы команд по-русски')
+edit(U + 'panels/status_bar.rs', 'StatusMessage::new(app.ui.status.clone())', 'StatusMessage::new(crate::app::refusal_status(&app.ui.status))', 'строка состояния по-русски')
+
 # 6. Переводы: название программы и наши строки, которых нет в общем каталоге.
 i18n = os.environ.get('CRAFT_I18N_DIR', '')
 cat = pathlib.Path(i18n) / 'locales/ru/photocraft.tsv' if i18n else None

@@ -2010,6 +2010,21 @@
   window.addEventListener('keydown', (e) => {
     if (e.key === 'F11' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); if (isFull()) exitFull(); else enterFull(); }
   }, true);
+  // Замены сочетаний, которые браузер забирает себе (Ctrl+T, Ctrl+N…): те же команды под свободными клавишами.
+  const SPARE_KEYS = [
+    [(e) => e.key === 'F9' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey, 'edit.freeTransform'],
+    [(e) => e.key === 'F9' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey, 'edit.transform.again'],
+    [(e) => e.code === 'KeyN' && e.ctrlKey && e.altKey && !e.shiftKey, 'file.new'],
+    [(e) => e.code === 'KeyN' && e.ctrlKey && e.altKey && e.shiftKey, 'layer.new.layer'],
+  ];
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || root.contains(document.activeElement) || !PC.ready()) return;
+    const hit = SPARE_KEYS.find(([test]) => test(e));
+    if (!hit) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    PC.call('ui.menu.invoke', { id: hit[1] }).catch((err) => toast(String(err.message || err), true));
+  }, true);
 
   function mount() {
     document.body.appendChild(root);
