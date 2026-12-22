@@ -191,6 +191,34 @@ edit(U + 'app/commands.rs', '    translated_refusal(error).unwrap_or_else(|| err
      '            return format!("Сейчас недоступно: {shown}");\n        }\n    }\n    translated_refusal(error).unwrap_or_else(|| error.to_string())\n', 'отказы команд по-русски')
 edit(U + 'panels/status_bar.rs', 'StatusMessage::new(app.ui.status.clone())', 'StatusMessage::new(crate::app::refusal_status(&app.ui.status))', 'строка состояния по-русски')
 
+# 5d. «Запомни как действие»: шаги, выполненные с этого места журнала, становятся действием (как если бы их записали).
+_A = 'crates/engine-core/src/cmd/actions_cmds.rs'
+edit(_A, 'fn stop(s: &mut Session, _p: &Value) -> Result<Value> {\n', '''/// AI Фото: `actions.fromJournal {name, from}` — a new action of the replayable steps run since journal entry
+/// `from` (the session's `journalLength` when the work began), as if it had been recorded.
+fn from_journal(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "actions.fromJournal";
+    let name = p.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad(CMD, "missing \\"name\\""))?.to_string();
+    if s.actions().list.actions().iter().any(|action| action.name == name) {
+        return Err(bad(CMD, "an action with this name already exists"));
+    }
+    let from = p.get("from").and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok()).unwrap_or(0).min(s.journal.len());
+    if !s.journal.iter().skip(from).any(|(id, params)| recorded(id, params)) {
+        return Err(bad(CMD, "nothing to save: no replayable steps since that point"));
+    }
+    record(s, &json!({ "name": name }))?;
+    if let Some(target) = s.recording.target.as_mut() {
+        target.0 = from;
+    }
+    stop(s, &json!({}))
+}
+
+fn stop(s: &mut Session, _p: &Value) -> Result<Value> {
+'''.replace('\\\\"', '\\"'), '«Запомни как действие»: действие')
+edit(_A, '        CommandSpec {\n            id: "actions.move",\n', '        CommandSpec {\n            id: "actions.fromJournal",\n            label: "New Action from Recent Steps",\n'
+     '            menu: &[],\n            shortcut: None,\n            params: r##"{"name":str, "from":journal index=0} → {action, steps}"##,\n            enabled: always,\n'
+     '            run: from_journal,\n            journal: false,\n        },\n        CommandSpec {\n            id: "actions.move",\n', '«Запомни как действие»: команда')
+edit('crates/engine-core/src/inspect.rs', '        "active": s.active_index(),\n', '        "active": s.active_index(),\n        "journalLength": s.journal.len(),\n', '«Запомни как действие»: место в журнале')
+
 # 6. Переводы: название программы и наши строки, которых нет в общем каталоге.
 i18n = os.environ.get('CRAFT_I18N_DIR', '')
 cat = pathlib.Path(i18n) / 'locales/ru/photocraft.tsv' if i18n else None
