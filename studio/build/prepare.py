@@ -223,6 +223,8 @@ edit('crates/engine-core/src/inspect.rs', '        "active": s.active_index(),\n
 edit(U + 'app/files.rs', 'const UNTITLED: &str = "Untitled-1";', 'const UNTITLED: &str = "Без имени-1";', 'имя нового документа (1)')
 edit('crates/engine-core/src/cmd/file_cmds/paths.rs', 'pub fn untitled_name(base: &str, taken: impl Fn(&str) -> bool) -> String {\n',
      'pub fn untitled_name(base: &str, taken: impl Fn(&str) -> bool) -> String {\n    let base = if base == "Untitled" { "Без имени" } else { base };\n', 'имя нового документа (2)')
+edit('crates/engine-core/src/cmd/table/store/file_menu.rs', 'let name = p.get("name").and_then(Value::as_str).unwrap_or("Untitled").to_string();', 'let name = p.get("name").and_then(Value::as_str).unwrap_or("Без имени").to_string();', 'имя документа от помощника')
+edit('crates/engine-core/src/cmd/edit_cmds.rs', 'Document::new("Untitled", photocraft_geom', 'Document::new("Без имени", photocraft_geom', 'имя документа из буфера')
 edit('crates/engine-core/src/cmd/edit_menu_cmds/presets.rs', '    name == "Untitled" || ', '    name.starts_with("Без имени") || name == "Untitled" || ', 'имя кисти из нового документа')
 edit('crates/doc/src/lib.rs', '    pub fn next_layer_name(&self, base: &str) -> String {\n', """    pub fn next_layer_name(&self, base: &str) -> String {
         let base = match base {
@@ -356,7 +358,7 @@ impl Tokens {{
     done.append(f'+ фирменная тема: {len(fields)} цветов')
 
 
-# Холст вокруг снимка остаётся нейтрально-серым: рядом с цветным фоном цвета снимка видны неверно.
+# Цвета, от которых зависит чтение графиков и кнопка закрытия окна, прежние.
 brand_tokens(U + 'theme.rs', keep=('canvas', 'histogram_bg', 'caption_close', 'caption_close_text', 'scrim', 'shadow'), solid=('primary_bg',), hover=('accent',), white=('primary_text',), soft=('accent_soft', 'row_selected'), accent=('accent_border', 'accent_text'))
 edit(U + 'theme.rs', '    fn from(palette: Palette) -> Self {\n        let (id, _) = palette.theme();\n', """    fn from(palette: Palette) -> Self {
         let (id, _) = palette.theme();
