@@ -1530,7 +1530,7 @@
     try {
       const { w, h, rgba } = await decodeImage(file);
       if (!native().setClipboardImage(w, h, rgba)) throw new Error('картинка не подходит');
-      await runPaste(Start.empty() ? 'file.newFromClipboard' : id || 'edit.paste');
+      await runPaste(Start.shown() ? 'file.newFromClipboard' : id || 'edit.paste');
       backToEditor();
     } catch (err) { toast('Не удалось вставить картинку: ' + (err.message || err), true); }
   }
@@ -1719,7 +1719,7 @@
       recent();
     }
     return {
-      empty: () => state() === 'empty',
+      shown: () => !!state(),
       watch() { new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-editor-home'] }); sync(); },
     };
   })();

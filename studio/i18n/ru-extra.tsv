@@ -6525,3 +6525,82 @@ shape	Appearance	Оформление
 	Set 18	Набор 18
 	Set 19	Набор 19
 	Set 20	Набор 20
+	Working: {name}	Рабочий: {name}
+	Saved {n}	Сохранено {n}
+	Blank Document Presets ({n})	Заготовки документов ({n})
+	Your Recent Items ({n})	Недавние размеры ({n})
+	Default {app} Size	Размер {app} по умолчанию
+	{width} × {height} {unit} @ {resolution}	{width} × {height} {unit}, {resolution}
+	Landscape, 3 x 2	Альбомная, 3 × 2
+	Portrait, 2 x 3	Портретная, 2 × 3
+	Portrait, 8 x 10	Портретная, 8 × 10
+	1000 pixel grid	Сетка 1000 пикселей
+	2000 pixel grid	Сетка 2000 пикселей
+	Size {n}	Размер {n}
+	Suffix {n}	Суффикс {n}
+	Remove size {n}	Убрать размер {n}
+	Strength: {strength}	Надёжность: {strength}
+	{name} (modified)	{name} (изменено)
+	{name} (missing)	{name} (нет)
+	{name} (built-in)	{name} (встроенный)
+	Write long pages in points	Записывать длинные страницы в пунктах
+	Colours are written as device CMYK, without profiles.	Цвета записываются как CMYK устройства, без профилей.
+	PDF/X-1a files are CMYK: every colour is converted to the destination (blank: the output intent's CMYK profile), untagged.	Файлы PDF/X-1a — в CMYK: все цвета переводятся в целевой профиль (если он не указан — в профиль CMYK условий вывода), без пометки профиля.
+	Files of this standard tag their colours with ICC profiles.	В файлах этого стандарта у цветов указаны профили ICC.
+	CMYK profile in effect	Действующий профиль CMYK
+	PDF/A files carry their own output intent.	В файлах PDF/A свои условия вывода.
+	PDF 1.3 files have no transparency: the preset flattens it.	В PDF 1.3 нет прозрачности: набор сводит её.
+	Files of a PDF standard can't be password-protected.	Файлы стандарта PDF нельзя защитить паролем.
+	Encryption: {name} (set by Compatibility)	Шифрование: {name} (зависит от совместимости)
+	{app} Default	{app}, по умолчанию
+	{standard} files can't be {version}	Файлы {standard} не бывают версии {version}
+	{standard} files can't carry editing data: turn off Preserve editing capabilities	В файлах {standard} нет данных для правки: выключите «Сохранять возможность редактирования»
+	{standard} files can't have PDF layers: turn off Create PDF layers	В файлах {standard} нет слоёв PDF: выключите «Создать слои PDF»
+	{standard} files can't be password-protected: remove the passwords or choose no standard	Файлы {standard} нельзя защитить паролем: уберите пароли или не выбирайте стандарт
+	{setting}: {value}	{setting}: {value}
+	{field} must be {range} (got {value})	{field}: нужно {range} (указано {value})
+	Destination: no RGB or CMYK profile is called “{name}”	Целевой профиль: нет профиля RGB или CMYK «{name}»
+	Passwords can have up to {limit} bytes	Пароль — не длиннее {limit} байт
+	Range `{range}`: `{part}` is not a number from 1 to {count}	Диапазон «{range}»: «{part}» — не число от 1 до {count}
+	Range `{range}`: `{part}` names no number	Диапазон «{range}»: в «{part}» нет числа
+	Range `{range}`: `{part}` runs backwards	Диапазон «{range}»: «{part}» идёт в обратную сторону
+	Range `{range}` is empty	Диапазон «{range}» пуст
+	Every option matches {preset}.	Все параметры — как в наборе «{preset}».
+	Permissions need a password: without one they are not applied	Ограничения действуют только с паролем: без него они не применятся
+	Page {p} of {n}	Страница {p} из {n}
+	Sheet {p} of {n}	Лист {p} из {n}
+	Preview: page {p} of {n}	Предпросмотр: страница {p} из {n}
+	Preview: sheet {p} of {n}	Предпросмотр: лист {p} из {n}
+	{n} Kbps	{n} Кбит/с
+	{n} Mbps	{n} Мбит/с
+	Drag to pan · {modifier}+scroll to zoom · Double-click to fit	Тяните, чтобы сдвинуть · {modifier}+колесо — масштаб · Двойной щелчок — целиком
+	{seconds} sec @ {speed}	{seconds} с при {speed}
+	  ·  {count} colors	  ·  цветов: {count}
+	  ·  Proxy preview	  ·  упрощённый предпросмотр
+	Unshift All Colors	Вернуть все цвета
+	The color table is not available because the preview could not be encoded.	Таблица цветов недоступна: не удалось подготовить предпросмотр.
+	Restore Generated Table	Вернуть исходную таблицу
+	Cancel Optimize	Остановить оптимизацию
+	Optimized to {size} for a target of {target}	Получилось {size} при цели {target}
+	Closest found: {size} for a target of {target}	Ближайший размер: {size} при цели {target}
+	Each side must be 1 to {max} pixels.	Каждая сторона — от 1 до {max} пикселей.
+	{name} in degrees	{name}, градусы
+	{name} opacity	{name}, непрозрачность
+	Install ({size})	Установить ({size})
+	Get Language Pack	Получить языковой пакет
+	Installing… {percent}	Установка… {percent}
+	Getting the list of languages…	Получаю список языков…
+	Couldn't install: {error}	Не удалось установить: {error}
+	Couldn't get the list of languages: {error}	Не удалось получить список языков: {error}
+	{shown} of {n} results. Keep typing to narrow them.	Показано {shown} из {n}. Уточните запрос.
+	{n} of {total}	{n} из {total}
+	{n} match	совпадений: {n}
+	{n} matches	совпадений: {n}
+	These settings aren't available yet.	Эти параметры пока недоступны.
+	These settings can't be applied yet.	Эти параметры пока нельзя применить.
+	These settings can't be applied: {error}	Эти параметры нельзя применить: {error}
+	Loaded {file}	Загружен {file}
+	Saved {file}	Сохранён {file}
+	Could not read {file}: {reason}	Не удалось прочитать {file}: {reason}
+	Could not save {file}: {reason}	Не удалось сохранить {file}: {reason}
+	“{name}” is protected. Enter a password to open it.	Файл «{name}» защищён. Введите пароль, чтобы открыть его.
