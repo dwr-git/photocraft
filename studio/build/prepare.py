@@ -305,6 +305,9 @@ for f in (cat, cat.with_name('common.tsv')):
             tr = 'Все\\nприложения' if '\\n' in src else 'Все приложения'
             lines[i] = '\t'.join([ctx, src, tr])
             changed += 1
+        elif (ctx, src) == ('', 'Patterns'):
+            lines[i] = '\t'.join([ctx, src, 'Узоры'])  # «Паттерны» не помещались во вкладку
+            changed += 1
         elif UPSTREAM_NAME in tr:
             lines[i] = '\t'.join([ctx, src, tr.replace(UPSTREAM_NAME, NAME)])
             changed += 1
@@ -324,10 +327,56 @@ for f in (cat, cat.with_name('common.tsv')):
     f.write_text('\n'.join(lines), encoding='utf-8')
 done.append(f'+ переводы: название в {changed} строках, добавлено наших строк: {added}')
 
+# Правые панели чуть шире: русские названия вкладок («Образцы», «Градиенты») помещаются целиком.
+edit('crates/ui-egui/src/panels/registry.rs', 'SplitSize::Ratio(0.8), canvas, Node::dock(DockEdge::End', 'SplitSize::Ratio(0.75), canvas, Node::dock(DockEdge::End', 'ширина правых панелей')
+
+# Предупреждения при открытии и сохранении файлов: в исходнике они только на английском.
+WARN = {
+    'free-form text metadata is not supported by PSD/PSB; it will be dropped': 'текстовые пометки исходного файла в PSD не записываются, на изображение это не влияет',
+    'free-form text metadata is not supported by PDF; it will be dropped': 'текстовые пометки исходного файла в PDF не записываются, на изображение это не влияет',
+    'text metadata not supported; it will be dropped': 'текстовые пометки исходного файла не записаны',
+    'text metadata is not supported by the palette PNG exporter; it will be dropped': 'текстовые пометки исходного файла не записаны',
+    'XMP metadata is not supported by the palette PNG exporter; it will be dropped': 'сведения XMP не записаны',
+    'ICC profile not supported; it will be dropped': 'цветовой профиль в этот формат не записывается',
+    'EXIF not supported; it will be dropped': 'сведения камеры (EXIF) в этот формат не записываются',
+    'XMP not supported; it will be dropped': 'сведения XMP в этот формат не записываются',
+    'resolution (DPI) not supported; it will be dropped': 'разрешение (DPI) в этот формат не записывается',
+    'resolution (DPI) omitted because this format stores it in EXIF': 'разрешение (DPI) не записано: в этом формате оно хранится в EXIF',
+    '{count} layer(s) flattened; layers, masks and blend modes are not kept': 'слои сведены в один ({count}): слои, маски и режимы наложения в этом формате не хранятся',
+    'transparency composited over white for {format:?}': 'прозрачные места стали белыми: {format:?} не хранит прозрачность',
+    'CMYK converted to sRGB for {format:?} through the document\'s colour profile': 'CMYK переведён в sRGB для {format:?}',
+    'colours converted to sRGB; {format:?} can\'t embed the document\'s colour profile': 'цвета переведены в sRGB: {format:?} не хранит цветовой профиль',
+    'colours converted to sGray; {format:?} can\'t embed the document\'s colour profile': 'цвета переведены в оттенки серого: {format:?} не хранит цветовой профиль',
+    'document exceeds 30000 px; written as PSB': 'документ больше 30 000 пикселей и записан в формате PSB',
+    'only 56 channels fit in PSD; the rest were dropped': 'в PSD помещается 56 каналов, остальные не записаны',
+    'the linked smart object {name} was embedded (PSD export keeps no external links)': 'связанный смарт-объект {name} встроен в файл',
+    'image preview not saved: {e}': 'миниатюра не записана: {e}',
+    'font \'{font}\' is not installed; text may render using a fallback face': 'шрифта «{font}» здесь нет, текст может выглядеть иначе',
+    'PDF exported {} artboards as {} pages; vector/text layers on artboards are rasterised': 'монтажных областей: {}, страниц в PDF: {}; текст и фигуры в них записаны картинкой',
+    'PDF page {page_number}: a font could not be used and was substituted, so text may look different': 'страница PDF {page_number}: шрифт заменён, текст может выглядеть иначе',
+    'PDF page {page_number}: an image could not be decoded and is missing': 'страница PDF {page_number}: одна из картинок не прочиталась',
+    'PDF text uses fonts embedded in the PDF; it may change font when edited or reopened': 'текст использует шрифты из самого PDF; при правке шрифт может измениться',
+    'SVG: the text needs a font and none is installed, so it was dropped': 'SVG: для текста нет шрифта, текст пропущен',
+    'SVG: nothing to draw (an empty drawing)': 'SVG: рисунок пуст',
+}
+left = dict(WARN)
+for src in sorted((ROOT / 'crates').glob('*/src/**/*.rs')):
+    text = src.read_text(encoding='utf-8')
+    new = text
+    for en, ru in WARN.items():
+        if f'"{en}"' in new:
+            new = new.replace(f'"{en}"', f'"{ru}"')
+            left.pop(en, None)
+    if new != text:
+        src.write_text(new, encoding='utf-8')
+if left:
+    stop('crates/*/src', 'предупреждения о файлах', f'не найдены: {list(left)}')
+done.append(f'+ предупреждения о файлах по-русски: {len(WARN)}')
+
 # === Фирменная тема внутри редактора ===
 
 # Фирменная тема внутри редактора (studio/bridge/dwr_theme.rs, один на все наши программы): тёмная тема получает
-# тёмно-синие поверхности и фиолетовый акцент панели помощника, пока на странице выбрана «Фирменная».
+# графитовые поверхности и приглушённый фиолетовый акцент, пока на странице выбрана «Фирменная».
 U = 'crates/ui-egui/src/'
 shutil.copyfile(ROOT / 'studio/bridge/dwr_theme.rs', ROOT / U / 'dwr_theme.rs')
 edit(U + 'lib.rs', 'pub mod theme;\n', 'pub mod theme;\npub mod dwr_theme;\n', 'фирменная тема: модуль')
@@ -343,7 +392,7 @@ def brand_tokens(path, keep=(), **kinds):
     lost = [f for f in list(how) + list(keep) if f not in fields]
     if lost or len(fields) < 15:
         stop(path, 'фирменная тема: цвета', f'нет полей: {lost}, всего {len(fields)}')
-    fixed = {'solid': 'crate::dwr_theme::VIOLET', 'hover': 'crate::dwr_theme::VIOLET_HOVER', 'white': 'Color32::WHITE'}
+    fixed = {'solid': 'crate::dwr_theme::VIOLET', 'hover': 'crate::dwr_theme::VIOLET_HOVER', 'white': 'Color32::WHITE', 'ink': 'Color32::from_rgb(0x16, 0x12, 0x28)'}
     rows = ''.join(f'            {f}: ' + (fixed.get(how.get(f)) or f'crate::dwr_theme::{how.get(f, "auto")}(self.{f})') + ',\n' for f in fields if f not in keep)
     (ROOT / path).write_text(s + f"""
 impl Tokens {{

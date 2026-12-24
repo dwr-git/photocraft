@@ -6456,3 +6456,72 @@ shape	Appearance	Оформление
 	there is no transform to repeat	нет трансформирования, которое можно повторить
 	this document isn't smart object contents	этот документ — не содержимое смарт-объекта
 @id	help.discord	Все приложения
+	Open as Smart Object…	Открыть как смарт-объект…
+	Load Multiple DICOM Files…	Загрузить несколько файлов DICOM…
+	Convert to Frame	Преобразовать в кадр
+	Lining	Маюскульные цифры
+	Proportional	Пропорциональные
+	Tabular	Табличные
+	Proportional Lining	Пропорциональные маюскульные
+	Tabular Lining	Табличные маюскульные
+	Proportional Oldstyle	Пропорциональные минускульные
+	Tabular Oldstyle	Табличные минускульные
+	Keyboard Shortcuts & Menus…	Горячие клавиши и меню…
+	{n} sample point removed	Удалено точек образца: {n}
+	{what}: {n} Image Assets output failed	{what}: не создано файлов графики: {n}
+	Saved {n} color to {file}	Сохранено цветов: {n}, файл {file}
+	Invalid numeric entry. A value between {low} and {high} is required. Previous value inserted.	Неверное число. Нужно значение от {low} до {high}. Возвращено прежнее.
+	Keep the smart filters? Yes applies them to the pixels of the converted layers; No discards them.	Сохранить смарт-фильтры? «Да» применит их к пикселям слоёв, «Нет» удалит.
+	The layers don't overlap enough to find an alignment. Images meant to be aligned should overlap by about 40%.	Слои мало перекрываются, выровнять их не получится. Нужно перекрытие примерно 40 %.
+	The text layer “{name}” is hidden and cannot be searched.  Skip hidden layer and continue searching?	Текстовый слой «{name}» скрыт, искать в нём нельзя. Пропустить его и продолжить?
+	The text layer “{name}” is locked and cannot be searched.  Skip locked layer and continue searching?	Текстовый слой «{name}» закреплён, искать в нём нельзя. Пропустить его и продолжить?
+	Choose two or more files from a set of exposures to merge and create a High Dynamic Range image.	Выберите два или больше снимков с разной экспозицией, чтобы собрать HDR-изображение.
+	A Background layer cannot be moved, reordered, or given a different blending mode or opacity. Convert it to a normal layer to make those changes.	Фоновый слой нельзя двигать, переставлять и менять ему режим наложения или непрозрачность. Сначала преобразуйте его в обычный слой.
+	Opening “{name}” requires an estimated {est} GiB of memory ({avail} GiB available).	Чтобы открыть «{name}», нужно примерно {est} ГБ памяти (доступно {avail} ГБ).
+	Opening “{name}” requires an estimated {est} GiB of memory. The available memory could not be measured.	Чтобы открыть «{name}», нужно примерно {est} ГБ памяти. Сколько доступно, узнать не удалось.
+	Opening this document uses more memory and may slow down your computer or other running applications.	Документ займёт много памяти: компьютер и другие программы могут работать медленнее.
+	Little memory would be left after opening this file. Close other apps first, or PhotoCraft may run out of memory.	После открытия файла памяти почти не останется. Сначала закройте другие программы.
+	The estimate is above 8 GiB and the available memory is unknown, so this process or browser tab may run out of memory. You can still try to open it.	Нужно больше 8 ГБ памяти: вкладке браузера может её не хватить. Попробовать открыть всё же можно.
+	Import as New Group keeps “{group}” and adds the file as a new group beside it.	«Импортировать как новую группу» сохранит «{group}» и добавит файл рядом отдельной группой.
+	Replace deletes everything in “{group}” first, including presets you edited or moved there. This can't be undone.	«Заменить» сначала удалит всё в «{group}», включая ваши изменения. Отменить это нельзя.
+	The gradient group “{group}” already exists ({n} gradient).	Группа градиентов «{group}» уже есть (градиентов: {n}).
+	The brush group “{group}” already has {n} brush of yours.	В группе кистей «{group}» уже есть ваши кисти: {n}.
+	The active document changed. Return to the original document or reopen the dialog.	Открыт другой документ. Вернитесь к прежнему или откройте окно заново.
+	Could not open "{name}" because PhotoCraft does not recognize this type of file.	Не удалось открыть «{name}»: такой тип файлов не поддерживается.
+	PhotoCraft could not save your unsaved work for recovery after a graphics error; save it yourself.	После ошибки графики не удалось сделать копию работы. Сохраните документ сами.
+	A command was canceled or stopped during batch processing. Continue with the next file or stop?	Команда отменена во время пакетной обработки. Перейти к следующему файлу или остановиться?
+	Imported {n} brush from {group}	Импортировано кистей: {n} из «{group}»
+	Free Transform is unavailable for an artboard. Select a layer inside it to transform its contents.	Свободное трансформирование недоступно для монтажной области. Выделите слой внутри неё.
+	The file is empty: it has no first line of variable names.	Файл пуст: в нём нет строки с названиями переменных.
+	Some of the text does not fit in its box and will be deleted if you convert to point text. Continue?	Часть текста не помещается в рамку и пропадёт при преобразовании в короткий текст. Продолжить?
+	The document changed. Choose Convert to Point Text again.	Документ изменился. Выберите «Преобразовать в короткий текст» ещё раз.
+	The plug-in {id} is not installed.	Модуль {id} не установлен.
+	{what} with {n} warning	{what}, предупреждений: {n}
+	{what}: {n} file failed	{what}: не обработано файлов: {n}
+	Loaded {n} action from {file}	Загружено операций: {n} из {file}
+	{n} action file loaded	Загружено файлов операций: {n}
+	{n} action	Операций: {n}
+	Saved {n} action to {file}	Сохранено операций: {n}, файл {file}
+	Undo Actions Library Change	Отменить изменение списка операций
+	Actual Size uses Screen Resolution because the display's physical size is unavailable	«Реальный размер» считается по разрешению экрана: физический размер монитора неизвестен
+	a smart object's contents are open for editing; close the contents document (save it first to keep its edits) before converting it	содержимое смарт-объекта открыто для правки: сначала закройте его (и сохраните, если нужны изменения)
+	Set 1	Набор 1
+	Set 2	Набор 2
+	Set 3	Набор 3
+	Set 4	Набор 4
+	Set 5	Набор 5
+	Set 6	Набор 6
+	Set 7	Набор 7
+	Set 8	Набор 8
+	Set 9	Набор 9
+	Set 10	Набор 10
+	Set 11	Набор 11
+	Set 12	Набор 12
+	Set 13	Набор 13
+	Set 14	Набор 14
+	Set 15	Набор 15
+	Set 16	Набор 16
+	Set 17	Набор 17
+	Set 18	Набор 18
+	Set 19	Набор 19
+	Set 20	Набор 20

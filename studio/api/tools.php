@@ -281,6 +281,8 @@ TXT;
   Произвольный контур: {"kind":"path","path":{"subpaths":[{"closed":true,"knots":[[100,500],[300,300],[500,500]]}]},"fill":"#335522"}
 - Градиент в фигуре: "fill":{"gradient":{"stops":[[0,"#ffee88"],[1,"#ff9900"]],"angle":90,"style":"linear"}}. Обводка: "stroke":{"width":4,"color":"#000000"}
 - Текст: type.create {"x":120,"y":160,"text":"Привет","size":80,"font":"PT Sans","color":"#ffffff"}; абзац — "box":[x,y,ширина,высота]
+- Изменить готовую надпись: в get_state у текстовых слоёв есть text и bounds — найди нужную строку (первая — с наименьшим y) и
+  run_command type.edit {"layer":id,"text":"новый текст"}: шрифт, размер и цвет останутся. Новый слой поверх старой надписи не создавай.
   Шрифты с кириллицей: Inter, PT Sans, PT Serif, Roboto, Open Sans, Montserrat, Oswald, Rubik, Unbounded, Comfortaa, Playfair Display, Merriweather,
   Lobster, Pacifico, Caveat, Marck Script, Bad Script, Amatic SC, Neucha, Russo One, Yeseva One, Poiret One, Press Start 2P,
   Liberation Sans (как Arial), Liberation Serif (как Times New Roman), Carlito (как Calibri).
