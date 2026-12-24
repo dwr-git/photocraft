@@ -373,6 +373,29 @@ if left:
     stop('crates/*/src', 'предупреждения о файлах', f'не найдены: {list(left)}')
 done.append(f'+ предупреждения о файлах по-русски: {len(WARN)}')
 
+# Страница знает, показан ли первый экран (рисует его сама, модуль Start в studio/web/studio.js) и какой командой сохраняют.
+shutil.copyfile(ROOT / 'studio/bridge/page_state.rs', ROOT / 'crates/ui-egui/src/page_state.rs')
+edit('crates/ui-egui/src/lib.rs', 'pub mod theme;\n', 'pub mod page_state;\npub mod theme;\n', 'состояние для страницы: модуль')
+edit('crates/ui-egui/src/app/files.rs', '        if let Some(path) = path {\n            return self.save_to(path, choices);\n        }\n        let st = self.session.active().ok_or("no document")?;\n', """        if let Some(path) = path {
+            return self.save_to(path, choices);
+        }
+        crate::page_state::set_save_as(!from_save);
+        let st = self.session.active().ok_or("no document")?;
+""", '«Сохранить как» отличается от «Сохранить»')
+edit('apps/photocraft-web/src/web.rs', '    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {\n', """    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Первый экран рисует страница: ей нужно знать, когда он на месте документа.
+        let home = match (self.app.page_home(), self.app.page_has_document()) {
+            (false, _) => "",
+            (true, false) => "empty",
+            (true, true) => "over",
+        };
+        if let Some(html) = eframe::web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element())
+            && html.get_attribute("data-editor-home").as_deref() != Some(home)
+        {
+            let _ = html.set_attribute("data-editor-home", home);
+        }
+""", 'первый экран — у страницы')
+
 # === Фирменная тема внутри редактора ===
 
 # Фирменная тема внутри редактора (studio/bridge/dwr_theme.rs, один на все наши программы): тёмная тема получает

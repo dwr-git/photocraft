@@ -7,7 +7,7 @@
 //!   control server's.
 //! - `open(name, bytes)` opens a file as a dropped one is.
 //!
-//! Saves: `takes(path, bytes)` asks the page's `window.STUDIO_SAVES(path, bytes)`; true means the page
+//! Saves: `takes(path, bytes)` asks the page's `window.STUDIO_SAVES(path, bytes, saveAs)`; true means the page
 //! keeps the file («Мои файлы» on the server) and nothing is downloaded.
 //!
 //! Clipboard images: a browser hands an image from another program only to the page's `paste` event, so the page
@@ -51,8 +51,8 @@ pub fn clipboard_get() -> Result<Option<(u32, u32, Vec<u8>)>, String> {
 
 /// Whether the page took the save of `bytes` to `path`.
 pub fn takes(path: &str, bytes: &[u8]) -> bool {
-    let ask = js_sys::Function::new_with_args("path,bytes", "const s = window.STUDIO_SAVES; return !!(typeof s === 'function' && s(path, bytes));");
-    ask.call2(&JsValue::NULL, &JsValue::from_str(path), &js_sys::Uint8Array::from(bytes).into()).ok().and_then(|v| v.as_bool()).unwrap_or(false)
+    let ask = js_sys::Function::new_with_args("path,bytes,saveAs", "const s = window.STUDIO_SAVES; return !!(typeof s === 'function' && s(path, bytes, saveAs));");
+    ask.call3(&JsValue::NULL, &JsValue::from_str(path), &js_sys::Uint8Array::from(bytes).into(), &JsValue::from_bool(photocraft_ui_egui::page_state::take_save_as())).ok().and_then(|v| v.as_bool()).unwrap_or(false)
 }
 
 async fn sleep(ms: i32) {

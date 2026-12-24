@@ -199,6 +199,52 @@ function files_index(string $dir, callable $fn)
     }
 }
 
+/** Картинка для предпросмотра: [тип, содержимое]; пустое содержимое — её нет. */
+function files_thumb(string $path, string $ext): array
+{
+    $none = ['', ''];
+    if (in_array($ext, ['png', 'jpg', 'jpeg'], true)) {
+        return filesize($path) > 12 * 1024 * 1024 ? $none : [$ext === 'png' ? 'image/png' : 'image/jpeg', (string)file_get_contents($path)];
+    }
+    if ($ext !== 'psd' && $ext !== 'psb') {
+        return $none;
+    }
+    $f = fopen($path, 'rb');
+    if ($f === false) {
+        return $none;
+    }
+    try {
+        $u32 = static function () use ($f): int {
+            $b = fread($f, 4);
+            return is_string($b) && strlen($b) === 4 ? (int)unpack('N', $b)[1] : -1;
+        };
+        fseek($f, 26);
+        $n = $u32(); // цветовая таблица
+        if ($n < 0) return $none;
+        fseek($f, $n, SEEK_CUR);
+        $n = $u32(); // ресурсы изображения
+        if ($n < 0) return $none;
+        $end = ftell($f) + $n;
+        while (ftell($f) + 12 <= $end) {
+            $h = (string)fread($f, 7);
+            if (strlen($h) < 7) return $none;
+            $id = (int)unpack('n', substr($h, 4, 2))[1];
+            $l = ord($h[6]);
+            fseek($f, $l % 2 === 0 ? $l + 1 : $l, SEEK_CUR); // имя с выравниванием до чётного
+            $size = $u32();
+            if ($size < 0) return $none;
+            if ($id === 1036 && $size > 28 && $size < 4 * 1024 * 1024) {
+                $jpeg = substr((string)fread($f, $size), 28);
+                return strncmp($jpeg, "\xFF\xD8\xFF", 3) === 0 ? ['image/jpeg', $jpeg] : $none;
+            }
+            fseek($f, $size + $size % 2, SEEK_CUR);
+        }
+        return $none;
+    } finally {
+        fclose($f);
+    }
+}
+
 function files_json_body(): array
 {
     $j = json_decode((string)file_get_contents('php://input'), true);
@@ -229,6 +275,25 @@ switch ($action) {
         header('Content-Type: application/octet-stream');
         header('Content-Length: ' . filesize("$dir/$file"));
         readfile("$dir/$file");
+        exit;
+
+    case 'thumb':
+        // Уменьшенная картинка для первого экрана: у PSD она лежит в самом файле, PNG и JPEG отдаются целиком.
+        $name = files_name($_GET['name'] ?? '');
+        $file = files_index($dir, static fn(array &$index) => $index[$name]['file'] ?? null);
+        if (!is_string($file) || !preg_match(FILES_STORED, $file) || !is_file("$dir/$file")) {
+            files_fail(404, "Файла «{$name}» нет.");
+        }
+        [$type, $data] = files_thumb("$dir/$file", files_ext($file));
+        if ($data === '') {
+            http_response_code(204);
+            exit;
+        }
+        header('Content-Type: ' . $type);
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=2592000');
+        header('Content-Length: ' . strlen($data));
+        echo $data;
         exit;
 
     case 'save':

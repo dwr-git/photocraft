@@ -19,7 +19,6 @@
     screenshotMax: 1024,       // длинная сторона снимка экрана для модели, px
     openOnStart: false,
     files: 'api/files.php',    // «Мои файлы» на сервере; '' — выключить
-    filesOnStart: true,        // показать «Мои файлы» при запуске, если там уже что-то есть
   }, window.STUDIO_CONFIG || {});
   // Страница сборки лежит в b/<номер>/ (studio/build/versioned.sh); адреса из настроек — от папки приложения.
   const fromRoot = (p) => { try { return new URL(p, window.STUDIO_ROOT || document.baseURI).href; } catch { return p; } };
@@ -1489,6 +1488,9 @@
       const r = await PC.exec(id);
       if (r && r.pasted === false) toast('В буфере обмена нет картинки');
     } catch (e) {
+      // Документа ещё нет: картинка из буфера сама становится документом по своему размеру.
+      if (id !== 'file.newFromClipboard' && /no active document|no_document|нет открытого документа/i.test(String(e && (e.code || '') + ' ' + (e.message || e)))) return runPaste('file.newFromClipboard');
+      if (/clipboard/i.test(String(e && e.message))) { toast('В буфере обмена нет картинки. Скопируйте её и нажмите Ctrl+V ещё раз.'); return; }
       toast('Не удалось вставить: ' + (e.message || e), true);
     }
   }
@@ -1523,8 +1525,43 @@
     e.stopImmediatePropagation();
   }, true);
 
+  // Картинка из буфера — в редактор: новым слоем, а без документа — новым документом.
+  async function pasteFile(file, id) {
+    try {
+      const { w, h, rgba } = await decodeImage(file);
+      if (!native().setClipboardImage(w, h, rgba)) throw new Error('картинка не подходит');
+      await runPaste(Start.empty() ? 'file.newFromClipboard' : id || 'edit.paste');
+      backToEditor();
+    } catch (err) { toast('Не удалось вставить картинку: ' + (err.message || err), true); }
+  }
+  // Кнопка «Вставить»: буфер читает сам браузер (нужен HTTPS, в первый раз он спросит разрешение).
+  async function pasteButton() {
+    if (!navigator.clipboard || !navigator.clipboard.read) { toast('Нажмите Ctrl+V — картинка из буфера откроется здесь.'); return; }
+    let blob = null;
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        const type = it.types.find((t) => t.startsWith('image/'));
+        if (type) { blob = await it.getType(type); break; }
+      }
+    } catch { toast('Браузер не дал прочитать буфер. Нажмите Ctrl+V — так сработает без разрешения.'); return; }
+    if (blob) pasteFile(blob); else toast('В буфере обмена нет картинки. Сделайте снимок экрана или скопируйте картинку.');
+  }
+
   window.addEventListener('paste', (e) => {
-    if (!pageClipboard() || fromPanel(e) || !PC.ready()) return;
+    if (!pageClipboard() || !PC.ready()) return;
+    if (fromPanel(e)) {
+      // Снимок экрана вставляют, не глядя, где стоит курсор: из поля помощника он тоже идёт в редактор.
+      if (e.target.closest && e.target.closest('.st-fb, .st-ask, .st-files')) return;
+      const cd = e.clipboardData;
+      const pic = [...((cd && cd.items) || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+      const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && cd && [...cd.types].includes('text/plain');
+      const file = pic && !typing && pic.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pasteFile(file);
+      return;
+    }
     const id = pasteCommand || 'edit.paste';
     pasteCommand = null;
     clearTimeout(pasteTimer);
@@ -1550,12 +1587,7 @@
     e.stopImmediatePropagation();
     const file = item.getAsFile();
     if (!file) return;
-    decodeImage(file)
-      .then(({ w, h, rgba }) => {
-        if (!native().setClipboardImage(w, h, rgba)) throw new Error('картинка не подходит');
-        return runPaste(id);
-      })
-      .catch((err) => toast('Не удалось вставить картинку: ' + (err.message || err), true));
+    pasteFile(file, id);
   }, true);
 
   // Копирование из редактора (Ctrl+C, Скопировать совмещённые) — в системный буфер обмена,
@@ -1618,6 +1650,79 @@
   function notSaved() { toast('Не сохранено: изменения остались в редакторе, документ помечен как несохранённый.'); }
   const saveCommand = (saveAs) => PC.call('ui.menu.invoke', { command: saveAs ? 'file.saveAs' : 'file.save' });
   const newDocument = () => PC.call('ui.menu.invoke', { command: 'file.new' });
+
+  // ------------------------------------------------------------------ первый экран
+  // Пока документа нет, на месте холста — свой первый экран. Когда его показывать, говорит редактор: атрибут
+  // data-editor-home у <html> — empty (документов нет), over (первый экран вызвали поверх документов) или пусто.
+  const Start = (() => {
+    const SIZES = [
+      ['A4', 'для печати, 300 dpi', 2480, 3508, 300], ['Квадрат', '1080 × 1080', 1080, 1080, 72], ['История', '1080 × 1920', 1080, 1920, 72],
+      ['Обложка', '1920 × 1080', 1920, 1080, 72], ['Визитка', '90 × 50 мм', 1063, 591, 300],
+    ];
+    const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const I = {
+      open: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L21 17"/>'),
+      paste: svg('<rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v.5zM12 9.5v6.5M9.3 13.4 12 16l2.7-2.6"/>'),
+      fresh: svg('<path d="M13 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V9zM13 3v6h6M12 12.5v5M9.5 15h5"/>'),
+    };
+    let box = null;
+    const state = () => document.documentElement.dataset.editorHome || '';
+    async function create(name, w, h, dpi) {
+      try { await PC.exec('file.new', { name, width: w, height: h, resolution: dpi, background: 'white' }); backToEditor(); } catch (e) { toast('Не удалось создать документ: ' + e.message, true); }
+    }
+    function build() {
+      box = document.createElement('section');
+      box.className = 'st-start';
+      box.setAttribute('aria-label', 'Начало работы');
+      box.innerHTML = `<div class="st-start-in">
+        <header><h1>С чего начнём?</h1><button type="button" class="st-start-x" data-a="close" aria-label="Вернуться к документу" title="Вернуться к документу">${ICON.x}</button></header>
+        <div class="st-start-main">
+          <button type="button" class="primary" data-a="open">${I.open}<b>Открыть картинку</b><small>PSD, JPG, PNG и другие. Можно просто перетащить сюда</small></button>
+          <button type="button" data-a="paste">${I.paste}<kbd>Ctrl V</kbd><b>Вставить из буфера</b><small>Снимок экрана или скопированная картинка</small></button>
+          <button type="button" data-a="new">${I.fresh}<b>Чистый лист</b><small>Свой размер, цвет фона и разрешение</small></button>
+        </div>
+        <h2>Готовые размеры</h2>
+        <div class="st-start-sizes">${SIZES.map(([n, note, w, h], i) => { const k = 34 / Math.max(w, h); return `<button type="button" data-size="${i}"><i style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px"></i><span><b>${n}</b><small>${note}</small></span></button>`; }).join('')}</div>
+        <div class="st-start-files" hidden><h2>Недавние <button type="button" class="st-link" data-a="files">Все файлы</button></h2><div class="st-start-grid"></div></div>
+      </div>`;
+      box.onclick = (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.size) { const [n, , w, h, dpi] = SIZES[+b.dataset.size]; create(n, w, h, dpi); return; }
+        if (b.dataset.file) { Files.load(b.dataset.file); return; }
+        const act = {
+          open: () => Files.pickLocal(), paste: () => pasteButton(), files: () => Files.show(true),
+          new: () => newDocument().catch((x) => toast(x.message, true)),
+          close: () => PC.call('ui.menu.invoke', { command: 'window.home' }).catch(() => {}),
+        }[b.dataset.a];
+        if (act) act();
+      };
+      root.appendChild(box);
+    }
+    async function recent() {
+      if (!CFG.files) return;
+      let l = [];
+      try { l = (await Files.recent()).slice(0, 8); } catch { /* список недоступен: остальное работает */ }
+      box.querySelector('.st-start-files').hidden = !l.length;
+      box.querySelector('.st-start-grid').innerHTML = l.map((f) => `<button type="button" data-file="${esc(f.name)}" title="${esc(f.name)}"><span class="st-start-pic">${ICON.file}<img alt="" loading="lazy" src="${esc(Files.thumb(f))}"></span><b>${esc(f.name)}</b><small>${esc(fmtDate(f.modified))}</small></button>`).join('');
+      box.querySelectorAll('img').forEach((i) => { i.onerror = () => i.remove(); });
+    }
+    function sync() {
+      const s = state();
+      if (!s) { if (box && !box.hidden) { box.hidden = true; root.classList.remove('starting'); backToEditor(); } return; }
+      if (!box) build();
+      box.querySelector('.st-start-x').hidden = s !== 'over';
+      if (box.dataset.on === s && !box.hidden) return;
+      box.dataset.on = s;
+      box.hidden = false;
+      root.classList.add('starting');
+      recent();
+    }
+    return {
+      empty: () => state() === 'empty',
+      watch() { new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-editor-home'] }); sync(); },
+    };
+  })();
 
   // ------------------------------------------------------------------ мои файлы на сервере
   // У каждого пользователя своя папка на сервере (api/files.php). Сохранение документа в редакторе
@@ -1884,9 +1989,8 @@
         try { await Disk.save(appName, bytes); confirmSaved(d); return; } catch (e) { Disk.forget(appName); console.warn('AI Фото: файл на диске', e); }
       }
       const known = alias.get(appName) || appName;
-      // У файла, только что открытого с сервера, в редакторе ещё нет пути, и первое Ctrl+S проходит
-      // через окно сохранения: это обычное сохранение туда же, а не «Сохранить как».
-      const asked = saveAsNext || (!!d.saveAs && !fresh.has(known));
+      // Редактор сам говорит, какой командой сохраняют: «Сохранить как» всегда спрашивает, куда.
+      const asked = saveAsNext || !!d.saveAs;
       saveAsNext = false;
       fresh.delete(known);
       let name = !asked && mine.has(known) ? known : null;
@@ -2008,10 +2112,10 @@
       if (!CFG.files) { $('filesBtn').hidden = true; return; }
       // Редактор отдаёт документы сюда, а не скачивает их.
       // (studio/bridge/studio_bridge.rs спрашивает window.STUDIO_SAVES; экспорт в PNG, JPEG, TIFF… скачивается.)
-      window.STUDIO_SAVES = (path, bytes) => {
+      window.STUDIO_SAVES = (path, bytes, saveAs) => {
         const name = String(path || '').split(/[\\/]/).pop();
         if (!/\.(psd|psb|pcraft|ora|kra)$/i.test(name) || !(bytes instanceof Uint8Array)) return false;
-        window.dispatchEvent(new CustomEvent('photocraft:save', { detail: { name, path: String(path), token: 0, saveAs: false, bytes: bytes.slice() } }));
+        window.dispatchEvent(new CustomEvent('photocraft:save', { detail: { name, path: String(path), token: 0, saveAs: !!saveAs, bytes: bytes.slice() } }));
         return true;
       };
       window.addEventListener('photocraft:save', (e) => {
@@ -2031,10 +2135,12 @@
       // Браузер не должен предлагать «Сохранить страницу как…»: Ctrl+S получает редактор.
       window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) e.preventDefault(); }, true);
       offerRecovery();
-      if (CFG.filesOnStart) refresh().then((l) => { if (l.length) show(true); }).catch(() => {});
+      Start.watch();
     }
     return {
-      start, show, save,
+      start, show, save, load, pickLocal,
+      recent: () => refresh(),
+      thumb: (f) => api('action=thumb&name=' + encodeURIComponent(f.name) + '&v=' + f.modified),
       // Следующее сохранение PSD — под этим именем и без вопроса (имя назвал помощник по просьбе человека).
       nextName: (name, computer) => { if (computer) arm('download'); else { given = name; setTimeout(() => { given = null; }, 60000); } },
       put: async (name, bytes) => {
