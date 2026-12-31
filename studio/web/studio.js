@@ -24,7 +24,8 @@
   const fromRoot = (p) => { try { return new URL(p, window.STUDIO_ROOT || document.baseURI).href; } catch { return p; } };
   CFG.api = fromRoot(CFG.api);
   CFG.files = CFG.files ? fromRoot(CFG.files) : CFG.files;
-  CFG.homeUrl = fromRoot(CFG.homeUrl || '../');
+  // Домик ведёт в панель управления ('../' — прежнее значение из старых настроек).
+  CFG.homeUrl = fromRoot(!CFG.homeUrl || CFG.homeUrl === '../' ? '/dashboard' : CFG.homeUrl);
   // Редактор сам читает адрес домика из настроек.
   window.STUDIO_CONFIG = Object.assign(window.STUDIO_CONFIG || {}, { homeUrl: CFG.homeUrl });
 
@@ -43,11 +44,11 @@
     return nativeOpen(url, ...rest);
   };
   const DARK_THEMES = new Set(['brand', 'pro', 'proMedium', 'studio', 'solarizedDark', 'adwaitaDark', 'breezeDark', 'softDark']);
-  const READ_TOOLS = new Set(['find_commands', 'get_state', 'look_at_screen']);
+  const READ_TOOLS = new Set(['find_commands', 'get_state', 'look_at_screen', 'look_at_image']);
   // Никогда: выход, внешние ссылки, служебное, смена темы (у панели своя кнопка).
   const DENY = /^(app\.|help\.|ui\.gpu|window\.theme\.|file\.(quit|exit|print))/;
   // Только после подтверждения пользователя.
-  const CONFIRM = /(^file\.(close|revert|save)|delete|remove|clear|purge|flatten|merge|discard|reset)/i;
+  const CONFIRM = /(^file\.(close|revert|save)|delete|remove(?!Background)|clear|purge|flatten|merge|discard|reset)/i;
 
   // ------------------------------------------------------------------ мост к редактору
   const PC = {
@@ -335,7 +336,7 @@
     <div class="st-veil" aria-hidden="true"></div>
     <div class="st-drop" aria-hidden="true"><span>Отпустите, чтобы открыть в редакторе</span></div>
     <aside class="st-panel" aria-label="Помощник">
-      <button type="button" class="st-home" data-ref="homeBtn" title="Выйти из программы ко всем приложениям"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Все приложения</button>
+      <div class="st-top"><b>AI Фото</b><button type="button" class="st-ver" data-ref="ver" hidden><i></i><span></span></button><button type="button" class="st-home" data-ref="homeBtn" title="В панель управления" aria-label="Домой, в панель управления"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 1.9 11.6h2.9v8.2c0 .7.5 1.2 1.2 1.2h4v-6.2h4V21h4c.7 0 1.2-.5 1.2-1.2v-8.2h2.9z"/></svg></button></div>
       <header class="st-head">
         <div class="st-logo st-brain st-raised-sm" aria-hidden="true">${BRAIN}</div>
         <div class="st-title"><b>Помощник</b><small data-ref="sub">Загрузка редактора…</small></div>
@@ -391,6 +392,7 @@
         <div class="st-row"><button type="button" class="st-mini" data-ref="askCancel">Отмена</button><button type="button" class="st-mini" data-ref="askAlt" hidden></button><button type="submit" class="st-mini primary" data-ref="askOk">Сохранить</button></div>
       </form>
     </div>
+    <button type="button" class="st-fab-home" data-ref="fabHome" title="В панель управления" aria-label="Домой, в панель управления"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 1.9 11.6h2.9v8.2c0 .7.5 1.2 1.2 1.2h4v-6.2h4V21h4c.7 0 1.2-.5 1.2-1.2v-8.2h2.9z"/></svg></button>
     <button class="st-fab st-brain" data-ref="fab" title="Помощник" aria-label="Открыть помощника">${BRAIN}<span class="st-badge" aria-hidden="true"></span></button>
     <div class="st-bar" data-ref="bar" role="dialog" aria-label="Быстрая строка помощника">
       <div class="st-bar-answer" data-ref="barAnswer"></div>
@@ -401,7 +403,7 @@
       </div>
     </div>`;
   const $ = (name) => root.querySelector(`[data-ref="${name}"]`);
-  $('homeBtn').onclick = () => { location.href = CFG.homeUrl; };
+  $('homeBtn').onclick = $('fabHome').onclick = () => { location.href = CFG.homeUrl; };
   const log = $('log');
   const input = $('input');
 
@@ -518,6 +520,10 @@
     find_commands: (a) => ['Ищу команду', a.query],
     get_state: () => ['Смотрю состояние документа', ''],
     look_at_screen: () => ['Смотрю на экран', ''],
+    look_at_image: () => ['Смотрю на снимок', ''],
+    remove_object: (a) => ['Убираю с фото', String(a.what || '')],
+    remove_background: () => ['Убираю фон', ''],
+    select_area: (a) => ['Выделяю', String(a.what || '')],
     select_tool: (a) => ['Инструмент', a.tool],
     set_dialog_field: (a) => ['Поле диалога', `${a.field} = ${JSON.stringify(a.value)}`],
     confirm_dialog: () => ['Нажимаю OK', ''],
@@ -531,11 +537,22 @@
     d.innerHTML = `<span class="st-dot"></span><div class="st-act-text"><b>${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</div>`;
     return add(d);
   }
+  // Ошибки редактора приходят по-английски: человеку — словами, модели — как есть.
+  function ruError(text) {
+    const t = String(text || '');
+    if (/no (active |open )?(document|drawing|workbook|presentation|project|session)|document (is )?not open/i.test(t)) return 'Сначала откройте файл';
+    if (/no (active )?selection|nothing (is )?selected|needs a selection/i.test(t)) return 'Сначала нужно что-то выделить';
+    if (/is disabled|not available|unavailable|cannot run now/i.test(t)) return 'Эта команда сейчас недоступна';
+    if (/invalid param|missing param|unknown param|must be|expected/i.test(t) && !/[а-яё]/i.test(t)) return 'Не подошли настройки команды, пробую иначе';
+    if (/unknown command|no such command|not found/i.test(t) && !/[а-яё]/i.test(t)) return 'Такой команды нет, ищу другую';
+    return t;
+  }
   function cardResult(d, ok, error, undoable) {
     if (!ok) {
       d.classList.add('fail');
       const s = d.querySelector('small') || d.querySelector('.st-act-text').appendChild(document.createElement('small'));
-      s.textContent = error;
+      s.textContent = ruError(error);
+      s.title = String(error || '');
       return;
     }
     if (undoable) {
@@ -823,9 +840,38 @@
         cardResult(d, !!img, 'Снимок не получился');
         return img ? { ok: true, note: 'Снимок приложен следующим сообщением.', __image: img } : { ok: false, error: 'Снимок экрана не получился' };
       }
+      case 'look_at_image': {
+        const d = card(name, args);
+        const img = await Smart.look().catch(() => null) || await screenshot();
+        cardResult(d, !!img, 'Снимок не получился');
+        return img ? { ok: true, note: 'Изображение приложено следующим сообщением. Места на нём — доли 0–1000 от ширины и высоты.', __image: img } : { ok: false, error: 'Изображение не получилось' };
+      }
+      case 'remove_object':
+      case 'remove_background':
+      case 'select_area': {
+        const d = card(name, args);
+        markActing();
+        root.classList.add('acting');
+        try {
+          let r;
+          if (name === 'remove_background') r = await Smart.cutout();
+          else if (name === 'remove_object') {
+            const any = Array.isArray(args.boxes) && args.boxes.length;
+            r = await Smart.erase(any ? await Smart.toPixels(args.boxes) : null);
+          } else {
+            const [b] = await Smart.toPixels(args.box || args.boxes);
+            r = await PC.exec('select.rect', { x: Math.round(b[0]), y: Math.round(b[1]), width: Math.round(b[2] - b[0]), height: Math.round(b[3] - b[1]), ellipse: args.shape === 'ellipse', feather: Math.max(0, Math.min(250, Number(args.feather) || 0)) });
+            r = { ok: true, selected: r };
+          }
+          cardResult(d, true, '', true);
+          return r;
+        } catch (e) { cardResult(d, false, e.message); return { ok: false, error: e.message }; } finally { root.classList.remove('acting'); }
+      }
       case 'run_command':
       case 'open_command': {
         const c = await commandById(String(args.id || ''));
+        if (c.id === 'layer.removeBackground' && name === 'run_command') return runTool('remove_background', {});
+        if ((c.id === 'edit.contentAwareFill' || (c.id === 'edit.fill' && args.params && args.params.contents === 'contentAware')) && name === 'run_command' && !smartOff) return runTool('remove_object', {});
         const label = [name === 'open_command' ? 'Открываю' : 'Выполняю', ruPath(c) + (args.params && typeof args.params.name === 'string' ? ` «${clip(args.params.name, 40)}»` : '')];
         if (CONFIRM.test(c.id) && !(await confirmAction(`Помощник хочет выполнить «${ruPath(c)}». Разрешить?`))) {
           card(name, args, ['Пропущено пользователем', ruPath(c)]).classList.add('fail');
@@ -912,7 +958,7 @@
   }
 
   // Модель иногда пишет вызов инструмента текстом вместо tool_calls — подхватываем его.
-  const TOOL_NAMES = ['find_commands', 'get_state', 'look_at_screen', 'run_command', 'open_command', 'set_dialog_field', 'confirm_dialog', 'cancel_dialog', 'select_tool', 'undo', 'save_file', 'save_as_action', 'apply_action_to_open_documents'];
+  const TOOL_NAMES = ['find_commands', 'get_state', 'look_at_screen', 'look_at_image', 'remove_object', 'remove_background', 'select_area', 'run_command', 'open_command', 'set_dialog_field', 'confirm_dialog', 'cancel_dialog', 'select_tool', 'undo', 'save_file', 'save_as_action', 'apply_action_to_open_documents'];
   function inlineCalls(text) {
     if (!text || !/[{[]/.test(text)) return [];
     const m = text.match(/\{[\s\S]*\}/);
@@ -942,25 +988,35 @@
   function outgoing() {
     const start = Math.min(Math.max(0, turnStart), convo.length);
     const older = [];
+    // Что сделано по прошлой просьбе, дописывается к следующему сообщению человека: свои слова модель повторяет
+    // как образец, и вместо вызова инструмента начинала писать «[Сделано: …]».
+    const journal = [];
+    let carry = '';
+    const closeJournal = () => { if (journal.length) carry = '[Журнал панели — автоматически. По прошлой просьбе выполнено: ' + clip(journal.join('; '), 900) + ']\n\n'; journal.length = 0; };
     for (const m of convo.slice(0, start)) {
       if (m.role === 'tool') continue;
       if (m.role === 'user') {
         if (AUTO_MSG.test(String(m.content || ''))) continue;
-        older.push({ role: 'user', content: clip(String(m.content || '').replace(AUTO_STATE, ''), 1500) });
+        closeJournal();
+        older.push({ role: 'user', content: carry + clip(String(m.content || '').replace(AUTO_STATE, ''), 1500) });
+        carry = '';
       } else if (m.role === 'assistant') {
         const text = plainText(m.content);
-        const names = [...new Set((m.tool_calls || []).map((c) => c.function && c.function.name).filter(Boolean))];
         const acts = (m.tool_calls || []).map(callBrief).filter(Boolean);
-        const line = [text ? clip(text, 1200) : '', acts.length ? '[Сделано: ' + clip(acts.join('; '), 700) + ']' : (!text && names.length ? '[Смотрел: ' + names.join(', ') + ']' : '')].filter(Boolean).join('\n');
+        if (acts.length) journal.push(...acts);
+        const line = text ? clip(text, 1200) : '';
         if (!line) continue;
         const last = older[older.length - 1];
         if (last && last.role === 'assistant') last.content = squeeze(last.content + '\n' + line, 5000);
         else older.push({ role: 'assistant', content: line });
       }
     }
+    closeJournal();
     const recent = older.slice(-16);
     while (recent.length && recent[0].role !== 'user') recent.shift();
-    const out = recent.concat(convo.slice(start).map((m) => ({ ...m })));
+    const now = convo.slice(start).map((m) => ({ ...m }));
+    if (carry && now[0] && now[0].role === 'user') now[0].content = carry + now[0].content;
+    const out = recent.concat(now);
     // Только последний снимок экрана: картинки тяжёлые.
     let images = 0;
     for (let i = out.length - 1; i >= 0; i--) {
@@ -1157,7 +1213,7 @@
   // Последние ответы модели как есть — прикладываются к сообщению об ошибке, чтобы было видно, что пошло не так.
   const agentTrace = [];
   const noteTrace = (j, calls) => {
-    agentTrace.push({ t: new Date().toISOString().slice(11, 19), finish: j.finish || '', ...(j.broken ? { broken: true } : {}), text: clip(String(j.rawText || (j.message || {}).content || ''), 700), calls: calls.map((c) => clip(((c.function || {}).name || '') + ' ' + JSON.stringify((c.function || {}).arguments || {}), 300)) });
+    agentTrace.push({ t: new Date().toISOString().slice(11, 19), finish: j.finish || '', ...(j.broken ? { broken: true } : {}), ...(j.debug ? { debug: clip(String(j.debug), 600) } : {}), text: clip(String(j.rawText || (j.message || {}).content || ''), 700), calls: calls.map((c) => clip(((c.function || {}).name || '') + ' ' + JSON.stringify((c.function || {}).arguments || {}), 300)) });
     if (agentTrace.length > 12) agentTrace.shift();
   };
   // Модель иногда вместо действия пишет человеку «код» или только обещает сделать. Возвращает, что ей ответить.
@@ -1166,6 +1222,7 @@
   const turnAsk = () => String((convo[turnStart] || {}).content || '').replace(AUTO_STATE, '');
   const looksCode = (t) => /```[\s\S]*?(```|$)/.test(t) || /^\s*[[{][\s\S]*"[\w.-]+"\s*:/m.test(t);
   function nudgeFor(j, content) {
+    if (!content && j.finish !== 'length' && !j.broken) return NUDGE + 'Ответ пришёл пустым: ни вызова инструмента, ни текста. Выполни просьбу: вызови нужный инструмент; если всё уже сделано — напиши итог одной фразой.';
     if (j.finish === 'length') return NUDGE + 'Твой ответ не поместился и оборвался. Раздели работу на части: один короткий вызов инструмента за раз, без длинных списков и пояснений.';
     if (j.broken) return NUDGE + 'Вызов инструмента написан с ошибкой и не выполнен. Вызови его ещё раз штатно: одно имя инструмента и правильные параметры, без пояснений вокруг.';
     if (content && !/[а-яё]/i.test(content) && /[а-яё]/i.test(turnAsk())) return NUDGE + 'Пользователь этого не поймёт. Если собирался вызвать инструмент — вызови его штатно; если задача выполнена — напиши итог одной фразой по-русски.';
@@ -1203,6 +1260,7 @@
           calls = inlineCalls(content);
           if (calls.length) content = content.replace(/\{[\s\S]*\}/, '').trim();
         }
+        content = content.replace(/\[(?:Сделано|Смотрел|Журнал панели)[^\]\n]*(?:\]|$)/gm, '').trim();
         noteTrace(j, calls);
         if (calls.length) nudges = 0;
         else {
@@ -1593,6 +1651,7 @@
   // Копирование из редактора (Ctrl+C, Скопировать совмещённые) — в системный буфер обмена,
   // чтобы вставить в другие программы. Нужен HTTPS; без него копия остаётся внутри редактора.
   window.__studioClipboardWrite = (w, h, rgba) => {
+    if (takePixels) { const t = takePixels; takePixels = null; t({ w, h, rgba }); return; }
     clipMirrored = false;
     if (!window.isSecureContext || !navigator.clipboard || !window.ClipboardItem) return;
     try {
@@ -1650,6 +1709,203 @@
   function notSaved() { toast('Не сохранено: изменения остались в редакторе, документ помечен как несохранённый.'); }
   const saveCommand = (saveAs) => PC.call('ui.menu.invoke', { command: saveAs ? 'file.saveAs' : 'file.save' });
   const newDocument = () => PC.call('ui.menu.invoke', { command: 'file.new' });
+
+  // ------------------------------------------------------------------ убрать объект, убрать фон
+  // Нейросети работают в браузере (studio/web/smart-worker.js, файлы — в папке ai/1): снимок никуда не уходит.
+  // Точки снимка отдаёт сам редактор через «Скопировать совмещённые», готовое возвращается вставкой.
+  let takePixels = null;
+  const Smart = (() => {
+    let worker = null;
+    let seq = 0;
+    let onProgress = null;
+    let running = false;
+    const waits = new Map();
+    function start() {
+      if (worker) return worker;
+      const w = new Worker(new URL('studio/smart-worker.js', document.baseURI), { type: 'module' });
+      const fail = (text) => { for (const [, x] of waits) x.reject(new Error(text)); waits.clear(); worker = null; w.terminate(); };
+      w.onmessage = (e) => {
+        const m = e.data;
+        if (m.progress) { if (onProgress) onProgress(m.progress); return; }
+        const x = waits.get(m.id);
+        waits.delete(m.id);
+        if (x) { if (m.error) x.reject(new Error(m.error)); else x.resolve(m.result); }
+      };
+      w.onerror = (e) => fail('браузер не запустил обработку' + (e && e.message ? ': ' + e.message : ''));
+      w.postMessage({ op: 'init', args: { base: fromRoot('ai/1/') } });
+      worker = w;
+      return w;
+    }
+    const run = (op, args, give) => new Promise((resolve, reject) => { const id = ++seq; const w = start(); waits.set(id, { resolve, reject }); w.postMessage({ id, op, args }, give || []); });
+    async function grab(command) {
+      const got = new Promise((resolve) => { takePixels = resolve; });
+      try {
+        await PC.exec(command, {});
+        const r = await Promise.race([got, sleep(20000).then(() => null)]);
+        if (!r) throw new Error('редактор не отдал изображение');
+        return r;
+      } finally { takePixels = null; const n = native(); if (n && n.clearClipboardImage) n.clearClipboardImage(); }
+    }
+    async function info() {
+      const d = (await PC.call('ui.inspect')).document;
+      if (!d) throw new Error('Сначала откройте изображение');
+      return d;
+    }
+    function work(text) {
+      let b = root.querySelector('.st-work');
+      if (!b) { b = document.createElement('div'); b.className = 'st-work'; b.setAttribute('role', 'status'); root.appendChild(b); }
+      b.innerHTML = '<i></i><span></span>';
+      b.lastChild.textContent = text || '';
+      b.classList.toggle('show', !!text);
+    }
+    async function guarded(first, f) {
+      if (running) throw new Error('Предыдущая обработка ещё идёт');
+      running = true;
+      onProgress = work;
+      work(first);
+      try { return await f(); } finally { running = false; onProgress = null; work(''); }
+    }
+    // Весь снимок таким, каким его видно (все слои вместе).
+    async function picture() {
+      const d = await info();
+      if (d.hasSelection) { await PC.exec('select.deselect', {}); }
+      const px = await grab('edit.copyMerged');
+      if (px.w !== d.width || px.h !== d.height) throw new Error('редактор отдал не весь снимок');
+      return { ...px, d };
+    }
+    /** boxes — [[x0, y0, x1, y1]] в точках снимка; без них убирается то, что выделено. */
+    const erase = (boxes, painted) => guarded('Готовлю снимок…', async () => {
+      const d = await info();
+      let mask = painted ? painted(d) : null;
+      if (!mask && (!boxes || !boxes.length)) {
+        if (!d.hasSelection || !d.selectionBounds) throw new Error('Сначала выделите то, что нужно убрать');
+        const [x, y] = d.selectionBounds;
+        const part = await grab('edit.copyMerged');
+        const a = new Uint8Array(part.w * part.h);
+        for (let i = 0; i < a.length; i++) a[i] = part.rgba[i * 4 + 3];
+        mask = { x, y, w: part.w, h: part.h, a };
+      }
+      const px = await picture();
+      const r = await run('erase', { w: px.w, h: px.h, rgba: px.rgba, boxes, mask }, [px.rgba.buffer]);
+      if (!native().setClipboardImage(r.w, r.h, new Uint8Array(r.rgba.buffer))) throw new Error('редактор не принял результат');
+      const layers = (px.d.layers || []).length;
+      if (layers > 1) await PC.exec('layer.selectTop', {}).catch(() => {});
+      await PC.exec('edit.paste', { center: [r.x + r.w / 2, r.y + r.h / 2] });
+      native().clearClipboardImage();
+      return { ok: true, note: 'Объект убран, фон дорисован отдельным слоем сверху.' };
+    });
+    // Инструмент «Удаление»: мазки кистью (обвели объект по кругу — убирается всё внутри).
+    const strokes = (p) => erase(null, (d) => {
+      const list = (Array.isArray(p.strokes) ? p.strokes : [p.points]).map((q) => (Array.isArray(q) ? { points: q } : q)).filter((q) => q && Array.isArray(q.points) && q.points.length);
+      if (!list.length) throw new Error('Закрасьте кистью то, что нужно убрать');
+      const c = document.createElement('canvas');
+      c.width = d.width; c.height = d.height;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.lineCap = g.lineJoin = 'round';
+      let box = [d.width, d.height, 0, 0];
+      for (const q of list) {
+        const size = Math.max(2, Number(q.size || p.size) || 30) * 1.15;
+        const pts = q.points.map((v) => [Number(v[0]) || 0, Number(v[1]) || 0]);
+        g.globalCompositeOperation = q.subtract ? 'destination-out' : 'source-over';
+        g.lineWidth = size;
+        g.beginPath();
+        pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        if (pts.length === 1) g.lineTo(pts[0][0] + 0.01, pts[0][1]);
+        g.stroke();
+        const [a, z] = [pts[0], pts[pts.length - 1]];
+        if (p.closeLoops !== false && pts.length > 5 && Math.hypot(a[0] - z[0], a[1] - z[1]) <= size * 1.5) g.fill();
+        if (!q.subtract) for (const [x, y] of pts) box = [Math.min(box[0], x - size), Math.min(box[1], y - size), Math.max(box[2], x + size), Math.max(box[3], y + size)];
+      }
+      const x = Math.max(0, Math.floor(box[0])), y = Math.max(0, Math.floor(box[1]));
+      const w = Math.min(d.width, Math.ceil(box[2])) - x, h = Math.min(d.height, Math.ceil(box[3])) - y;
+      if (w < 1 || h < 1) throw new Error('Мазок вне изображения');
+      const px = g.getImageData(x, y, w, h).data;
+      const a = new Uint8Array(w * h);
+      for (let i = 0; i < a.length; i++) a[i] = px[i * 4 + 3];
+      return { x, y, w, h, a };
+    });
+    const cutout = (command) => guarded('Готовлю снимок…', async () => {
+      const d = await info();
+      const w = d.width, h = d.height;
+      const layers = d.layers || [];
+      const active = layers.find((l) => l.id === d.activeLayer) || layers[0];
+      // Несколько слоёв: большой слой — работаем с ним одним; заплатки поверх снимка — со всеми сразу, в группе.
+      const box = active && active.bounds;
+      const alone = layers.length > 1 && box && (command || box[2] * box[3] >= 0.4 * w * h);
+      const together = layers.length > 1 && !alone;
+      if (d.hasSelection) await PC.exec('select.deselect', {});
+      const px = await grab(alone ? 'edit.copy' : 'edit.copyMerged');
+      const r = await run('cutout', { w: px.w, h: px.h, rgba: px.rgba }, [px.rgba.buffer]);
+      if (!r.found) throw new Error('На снимке не нашлось отдельного объекта: непонятно, что оставить');
+      if (px.w !== w || px.h !== h) {
+        const [x0, y0] = alone && box[2] === px.w && box[3] === px.h ? box : [0, 0];
+        const full = new Uint8Array(w * h);
+        for (let y = Math.max(0, -y0); y < px.h && y + y0 < h; y++) for (let x = Math.max(0, -x0); x < px.w && x + x0 < w; x++) full[(y + y0) * w + x + x0] = r.mask[y * px.w + x];
+        r.mask = full;
+      }
+      const n = native();
+      if (together) { await PC.exec('layer.new.layerFromBackground', { ifPresent: true }).catch(() => {}); await PC.exec('select.allLayers', {}); await PC.exec('layer.groupLayers', {}); }
+      if (!together && typeof n.setSubjectMask === 'function') {
+        if (!n.setSubjectMask(w, h, r.mask)) throw new Error('редактор не принял результат');
+        try { await PC.exec(command || 'layer.removeBackground', {}); } finally { n.clearSubjectMask(); }
+        return { ok: true, note: 'Фон скрыт маской слоя: его можно вернуть кистью по маске.' };
+      }
+      const gray = new Uint8Array(w * h * 4);
+      for (let i = 0; i < r.mask.length; i++) { gray[i * 4] = gray[i * 4 + 1] = gray[i * 4 + 2] = r.mask[i]; gray[i * 4 + 3] = 255; }
+      if (!together) await PC.exec('layer.new.layerFromBackground', { ifPresent: true });
+      await PC.exec('layer.layerMask.revealAll', {}).catch(() => {});
+      if (!n.setClipboardImage(w, h, gray)) throw new Error('редактор не принял результат');
+      await PC.exec('edit.pasteSpecial.pasteInPlace', { target: 'mask' });
+      n.clearClipboardImage();
+      return { ok: true, note: 'Фон скрыт маской слоя.' };
+    });
+    // Снимок для модели: только изображение, без окон редактора — по нему она называет места объектов.
+    async function look() {
+      const d = await info();
+      if (d.hasSelection) return null;
+      const px = await grab('edit.copyMerged');
+      const c = document.createElement('canvas');
+      c.width = px.w; c.height = px.h;
+      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.rgba.buffer, px.rgba.byteOffset, px.rgba.byteLength), px.w, px.h), 0, 0);
+      const k = Math.min(1, CFG.screenshotMax / Math.max(px.w, px.h));
+      const o = document.createElement('canvas');
+      o.width = Math.max(1, Math.round(px.w * k)); o.height = Math.max(1, Math.round(px.h * k));
+      const g = o.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(c, 0, 0, o.width, o.height);
+      return o.toDataURL('image/jpeg', 0.8).split(',')[1];
+    }
+    // Доли 0…1000 от ширины и высоты снимка → точки.
+    async function toPixels(boxes) {
+      const d = await info();
+      const list = (Array.isArray(boxes) && typeof boxes[0] === 'number' ? [boxes] : Array.isArray(boxes) ? boxes : [])
+        .map((b) => (Array.isArray(b) ? b : b && Array.isArray(b.box) ? b.box : b && Array.isArray(b.bbox_2d) ? b.bbox_2d : null))
+        .filter((b) => b && b.length === 4 && b.every((v) => Number.isFinite(+v)))
+        .map((b) => b.map(Number))
+        .map(([x0, y0, x1, y1]) => [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)].map((v, i) => Math.max(0, Math.min(1000, v)) / 1000 * (i % 2 ? d.height : d.width)))
+        .filter((b) => b[2] - b[0] >= 2 && b[3] - b[1] >= 2);
+      if (!list.length) throw new Error('Нужны места объектов: boxes [[x0, y0, x1, y1], …] в долях 0–1000 от снимка');
+      return list.slice(0, 12);
+    }
+    return { erase, strokes, cutout, look, toPixels, busy: () => running };
+  })();
+  // Кнопка «Удалить фон», команда «Объект» и инструмент «Удаление» в самом редакторе: их тоже делает нейросеть.
+  // Не вышло загрузить её — дальше эти команды выполняет сам редактор, по-старому.
+  let smartOff = typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined';
+  window.STUDIO_COMMAND = (id, params) => {
+    if (smartOff || Smart.busy()) return false;
+    let p = {};
+    try { p = JSON.parse(params || '{}') || {}; } catch { /* без параметров */ }
+    if (id === 'paint.remove' && p.target && p.target !== 'pixels') return false;
+    if (id === 'select.subject' && p.mode && p.mode !== 'replace') return false;
+    (id === 'paint.remove' ? Smart.strokes(p) : Smart.cutout(id)).catch((e) => {
+      const text = e.message || String(e);
+      if (/не загрузил|не запустил|import|wasm|fetch/i.test(text)) { smartOff = true; PC.exec(id, p).catch((x) => toast(x.message, true)); return; }
+      toast(text, true);
+    });
+    return true;
+  };
 
   // ------------------------------------------------------------------ первый экран
   // Пока документа нет, на месте холста — свой первый экран. Когда его показывать, говорит редактор: атрибут
@@ -2204,6 +2460,46 @@
   }
   window.addEventListener('resize', () => setTimeout(syncBackdrop, 50));
 
+  // ------------------------------------------------------------------ версия программы
+  // Номер сборки — рядом с названием. Зелёная точка — открыта последняя сборка с сервера; если там уже новее,
+  // номер превращается в кнопку «обновить».
+  const Version = (() => {
+    const mine = Number(document.documentElement.dataset.build) || 0;
+    let date = '';
+    let newest = mine;
+    let asked = 0;
+    const b = $('ver');
+    function paint() {
+      if (!mine) return;
+      const old = newest > mine;
+      b.hidden = false;
+      b.classList.toggle('old', old);
+      b.querySelector('span').textContent = old ? `${mine} → ${newest} обновить` : String(mine);
+      b.title = old ? `Открыта сборка ${mine}, на сервере уже ${newest}. Нажмите, чтобы обновить страницу.` : `Сборка ${mine}${date ? ' от ' + date : ''}. Это последняя сборка на сервере.`;
+      b.setAttribute('aria-label', b.title);
+      $('fab').title = `AI Фото, сборка ${mine}. Открыть помощника`;
+    }
+    async function check() {
+      if (Date.now() - asked < 60000) return;
+      asked = Date.now();
+      try {
+        const r = await fetch(fromRoot('index.php'), { cache: 'no-store', credentials: 'same-origin' });
+        const m = r.ok && /data-build="(\d+)"/.exec(await r.text());
+        if (m) { newest = Math.max(mine, Number(m[1])); paint(); }
+      } catch { /* нет связи: проверим в другой раз */ }
+    }
+    b.onclick = () => {
+      if (newest > mine) location.reload();
+      else { asked = 0; check().then(() => { if (newest <= mine) toast(b.title); }); }
+    };
+    paint();
+    fetch('studio/version.json', { cache: 'no-store' }).then((v) => (v.ok ? v.json() : null)).then((v) => { if (v && v.date) { date = String(v.date).split('-').reverse().join('.'); paint(); } }).catch(() => {});
+    setTimeout(check, 4000);
+    setInterval(check, 600000);
+    window.addEventListener('focus', check);
+    return { mine };
+  })();
+
   async function status() {
     try {
       const r = await fetch(CFG.api, { credentials: 'same-origin' });
@@ -2212,22 +2508,6 @@
         if (Number(j.ctx) > 0) CTX = Number(j.ctx);
         if (j.source) $('sub').title = 'Откуда взята модель: ' + j.source;
         $('sub').textContent = 'Модель: ' + j.model;
-        fetch('studio/version.json', { cache: 'no-store' }).then((v) => (v.ok ? v.json() : null)).then((v) => {
-          if (!v || !v.build) return;
-          const d = String(v.date || '').split('-').reverse().join('.');
-          $('sub').textContent = 'Модель: ' + j.model + ' · сборка ' + v.build + (d ? ' от ' + d : '');
-          const pageBuild = document.documentElement.dataset.build;
-          if (pageBuild && pageBuild !== String(v.build)) {
-            const page = +pageBuild, server = +v.build;
-            if (page > server) {
-              msg('note', `Страница — от сборки ${esc(pageBuild)}, а файлы на сервере частично остались от сборки ${esc(String(v.build))}: ` +
-                'программа заливки, похоже, пропустила файлы того же размера. Удалите старую папку на сервере целиком и залейте новую ' +
-                '(или включите в программе «перезаписывать всегда»).');
-            } else {
-              msg('note', `Открыта старая копия страницы из кэша браузера (сборка ${esc(pageBuild)}), а на сервере уже сборка ${esc(String(v.build))}. Нажмите <b>Ctrl+F5</b>, чтобы загрузить новую.`);
-            }
-          }
-        }).catch(() => {});
       }
       else $('sub').textContent = j.login ? 'Нужно войти в систему' : (j.error || 'Нет связи с помощником');
     } catch {

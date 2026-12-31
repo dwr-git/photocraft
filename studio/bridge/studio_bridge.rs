@@ -116,12 +116,25 @@ pub fn install(tx: Sender<ControlRequest>, ctx: egui::Context, inbox: Inbox) {
         *CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = Some((width, height, rgba.to_vec()));
         true
     });
+    // Маска объекта от нейросети страницы и команды, которые страница берёт на себя (`window.STUDIO_COMMAND`).
+    let set_mask = Closure::<dyn FnMut(u32, u32, js_sys::Uint8Array) -> bool>::new(|width: u32, height: u32, mask: js_sys::Uint8Array| {
+        mask.length() as usize <= MAX_IMAGE_BYTES && photocraft_ui_egui::page_state::subject_mask(Some((width, height, mask.to_vec())))
+    });
+    let clear_mask = Closure::<dyn FnMut()>::new(|| {
+        photocraft_ui_egui::page_state::subject_mask(None);
+    });
+    photocraft_ui_egui::page_state::set_ask(|id, params| {
+        let ask = js_sys::Function::new_with_args("id,params", "const f = window.STUDIO_COMMAND; return !!(typeof f === 'function' && f(id, params));");
+        ask.call2(&JsValue::NULL, &JsValue::from_str(id), &JsValue::from_str(params)).ok().and_then(|v| v.as_bool()).unwrap_or(false)
+    });
     let clear_image = Closure::<dyn FnMut()>::new(|| {
         *CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = None;
     });
     let api = js_sys::Object::new();
     let _ = js_sys::Reflect::set(&api, &JsValue::from_str("setClipboardImage"), set_image.as_ref().unchecked_ref());
     let _ = js_sys::Reflect::set(&api, &JsValue::from_str("clearClipboardImage"), clear_image.as_ref().unchecked_ref());
+    let _ = js_sys::Reflect::set(&api, &JsValue::from_str("setSubjectMask"), set_mask.as_ref().unchecked_ref());
+    let _ = js_sys::Reflect::set(&api, &JsValue::from_str("clearSubjectMask"), clear_mask.as_ref().unchecked_ref());
     let _ = js_sys::Reflect::set(&api, &JsValue::from_str("call"), call.as_ref().unchecked_ref());
     let _ = js_sys::Reflect::set(&api, &JsValue::from_str("open"), open.as_ref().unchecked_ref());
     let _ = js_sys::Reflect::set(&window, &JsValue::from_str("__photocraftNative"), &api);
@@ -129,5 +142,7 @@ pub fn install(tx: Sender<ControlRequest>, ctx: egui::Context, inbox: Inbox) {
     call.forget();
     set_image.forget();
     clear_image.forget();
+    set_mask.forget();
+    clear_mask.forget();
     open.forget();
 }

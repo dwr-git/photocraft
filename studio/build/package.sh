@@ -28,7 +28,7 @@ rm -f "$APP/HOSTING.md"
 
 # The panel: studio/ next to index.html.
 mkdir -p "$APP/studio"
-cp "$ROOT/studio/web/studio.js" "$ROOT/studio/web/studio.css" "$ROOT/studio/web/config.js" "$ROOT/studio/web/loader.js" "$APP/studio/"
+cp "$ROOT/studio/web/studio.js" "$ROOT/studio/web/studio.css" "$ROOT/studio/web/config.js" "$ROOT/studio/web/loader.js" "$ROOT/studio/web/smart-worker.js" "$APP/studio/"
 cp "$ROOT/studio/web/.htaccess" "$APP/studio/"
 # Icons: the shared Dewiar favicon in the browser tab, the app's own icon for home-screen shortcuts.
 cp "$ROOT/studio/web/favicon.png" "$ROOT/studio/web/favicon-16.png" "$ROOT/studio/web/favicon.ico" "$ROOT/studio/web/apple-touch-icon.png" "$APP/"
@@ -76,6 +76,8 @@ sed -i.bak "s#<html lang=\"ru\"#<html lang=\"ru\" data-build=\"$BUILD\"#" "$APP/
 # Каждая сборка — в своей папке b/<номер>/, index.php выбирает самую новую (studio/build/versioned.sh):
 # обновление любой программой заливки не может смешать файлы разных сборок.
 "$ROOT/studio/build/versioned.sh" "$APP" "$BUILD" "AI Фото"
+# Нейросети «убрать объект» и «убрать фон»: одна папка на все сборки, браузер скачивает её один раз.
+"$ROOT/studio/build/ai_assets.sh" "$APP/ai/1"
 # Каждый текстовый файл с постоянным именем (страница, index.php, скрипты и стили панели, PHP
 # помощника, файл запуска с постоянным именем) получает в конце строку с номером сборки и набивкой
 # той же разной длины: иначе программа заливки, которая пропускает файлы того же размера, оставит

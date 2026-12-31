@@ -172,3 +172,11 @@ Windows nightly signing-policy tests generate dummy environment values, signatur
 | `inout` 0.2.6 (unmodified dependency) | [inout 0.2.6](https://crates.io/crates/inout/0.2.6), [upstream](https://github.com/RustCrypto/utils) | MIT OR Apache-2.0; package licence files checked, copyright notices in `NOTICE` |
 | `md-5` 0.11.0 (unmodified dependency) | [md-5 0.11.0](https://crates.io/crates/md-5/0.11.0), [upstream](https://github.com/RustCrypto/hashes) | MIT OR Apache-2.0; package licence files checked, copyright notices in `NOTICE` |
 | `sysinfo` 0.39.6 (unmodified dependency) | [sysinfo 0.39.6](https://crates.io/crates/sysinfo/0.39.6), [upstream](https://github.com/GuillaumeGomez/sysinfo) | MIT; package licence files checked, copyright notices in `NOTICE` |
+
+## Нейросети AI Фото
+
+| Что | Источник | Лицензия |
+|---|---|---|
+| `studio/ai/erase.onnx` | MI-GAN, Picsart AI Research: [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), веса [Sanster/models](https://github.com/Sanster/models/releases/tag/migan), переведены в ONNX | MIT |
+| `ai/1/cutout.*` (скачивается при сборке) | U²-Net, вариант silueta: [U-2-Net](https://github.com/xuebinqin/U-2-Net), [rembg v0.0.0](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) | Apache-2.0 |
+| `ai/1/ort.*` (скачивается при сборке) | [ONNX Runtime Web 1.31.1](https://www.npmjs.com/package/onnxruntime-web) | MIT |

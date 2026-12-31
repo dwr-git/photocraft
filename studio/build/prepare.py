@@ -396,6 +396,34 @@ edit('apps/photocraft-web/src/web.rs', '    fn logic(&mut self, ctx: &egui::Cont
         }
 """, 'первый экран — у страницы')
 
+# «Удалить фон», «Объект» и инструмент «Удаление»: страница считает их нейросетью (studio/web/smart-worker.js).
+shutil.copyfile(ROOT / 'studio/bridge/page_mask.rs', ROOT / 'crates/algo/src/segment/page_mask.rs')
+edit('crates/algo/src/segment.rs', 'pub mod maxflow;\n', 'pub mod maxflow;\npub mod page_mask;\n', 'маска объекта от страницы: модуль')
+edit('crates/algo/src/segment/subject.rs', '    let step = super::scale_for(canvas, WORK_PX);\n    let img = sampler.rgb_scaled(canvas, step);\n    let (w, h) = (img.w, img.h);\n    let sal = saliency(&img);\n',
+     """    if super::page_mask::present() {
+        return Ok(super::page_mask::region(canvas));
+    }
+    let step = super::scale_for(canvas, WORK_PX);
+    let img = sampler.rgb_scaled(canvas, step);
+    let (w, h) = (img.w, img.h);
+    let sal = saliency(&img);
+""", 'маска объекта от страницы')
+edit('crates/engine-core/src/cmd/smartselect_cmds.rs', '    let hit = c.target == target && c.doc', '    let hit = !photocraft_algo::segment::page_mask::present() && c.target == target && c.doc', 'маска объекта важнее прошлого результата')
+edit('crates/ui-egui/src/app/commands.rs', '    fn run_command_typed(&mut self, id: &str, params: Value) -> EngineResult<Value> {\n', """    fn run_command_typed(&mut self, id: &str, params: Value) -> EngineResult<Value> {
+        if !self.automation_input && crate::page_state::page_takes(id, &params) {
+            return Ok(Value::Null);
+        }
+""", 'команды, которые берёт страница')
+
+# Домик в наших программах — выход в панель управления (он вверху справа, в панели помощника). Кнопка первого экрана
+# слева получает другой значок: «открыть или создать».
+(ROOT / 'assets/icons/house.svg').write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
+  <path d="M12 8.5v7M8.5 12h7" />
+</svg>
+""", encoding='utf-8')
+done.append('+ значок первого экрана')
+
 # === Фирменная тема внутри редактора ===
 
 # Фирменная тема внутри редактора (studio/bridge/dwr_theme.rs, один на все наши программы): тёмная тема получает

@@ -36,6 +36,15 @@ function studio_read_tools(): array
         [
             'type' => 'function',
             'function' => [
+                'name' => 'look_at_image',
+                'description' => 'Посмотреть на само изображение (без окон редактора). Нужно перед remove_object и select_area: места объектов '
+                    . 'называй по этой картинке, в долях 0–1000 от её ширины и высоты.',
+                'parameters' => ['type' => 'object', 'properties' => new stdClass()],
+            ],
+        ],
+        [
+            'type' => 'function',
+            'function' => [
                 'name' => 'look_at_screen',
                 'description' => 'Сделать снимок экрана редактора и посмотреть на него. Используй, чтобы проверить результат своих действий или увидеть изображение.',
                 'parameters' => ['type' => 'object', 'properties' => new stdClass()],
@@ -48,6 +57,53 @@ function studio_read_tools(): array
 function studio_act_tools(): array
 {
     return [
+        [
+            'type' => 'function',
+            'function' => [
+                'name' => 'remove_object',
+                'description' => 'Убрать с фото людей, предметы, надписи, провода, дату, пятна: нейросеть дорисует фон на их месте (новым слоем). '
+                    . 'Сначала look_at_image, потом передай прямоугольники вокруг каждого объекта целиком, с тенью и отражением, лучше чуть больше, чем меньше. '
+                    . 'Соседние или перекрывающиеся объекты — одним прямоугольником. Без boxes уберётся то, что выделено.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'boxes' => [
+                            'type' => 'array',
+                            'description' => 'Прямоугольники [x0, y0, x1, y1] в долях 0–1000 от ширины и высоты изображения',
+                            'items' => ['type' => 'array', 'items' => ['type' => 'number']],
+                        ],
+                        'what' => ['type' => 'string', 'description' => 'Что убираем, 1–4 слова по-русски'],
+                    ],
+                    'required' => ['what'],
+                ],
+            ],
+        ],
+        [
+            'type' => 'function',
+            'function' => [
+                'name' => 'remove_background',
+                'description' => 'Убрать фон: оставить главный объект снимка (человека, товар, животное), остальное сделать прозрачным. Одним вызовом.',
+                'parameters' => ['type' => 'object', 'properties' => new stdClass()],
+            ],
+        ],
+        [
+            'type' => 'function',
+            'function' => [
+                'name' => 'select_area',
+                'description' => 'Выделить место на изображении, чтобы следующая команда подействовала только на него: размыть лицо или номер, осветлить угол, '
+                    . 'залить. Сначала look_at_image. После работы сними выделение: run_command select.deselect.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'box' => ['type' => 'array', 'description' => '[x0, y0, x1, y1] в долях 0–1000 от ширины и высоты изображения', 'items' => ['type' => 'number']],
+                        'shape' => ['type' => 'string', 'enum' => ['rect', 'ellipse']],
+                        'feather' => ['type' => 'number', 'description' => 'Мягкость края, точек (0 — резкий)'],
+                        'what' => ['type' => 'string', 'description' => 'Что выделяем, 1–3 слова по-русски'],
+                    ],
+                    'required' => ['box'],
+                ],
+            ],
+        ],
         [
             'type' => 'function',
             'function' => [
@@ -273,6 +329,13 @@ TXT;
   а что поправить, и только потом действуй. Не начинай с нуля, если можно улучшить то, что есть.
 - Удаление, закрытие и сброс панель может подтвердить у пользователя; если пользователь отказал — не повторяй это действие,
   а спроси, как поступить.
+Частые просьбы к фото — делай сразу, без поиска команд:
+- «убери людей / предмет / надпись / дату / провода» — look_at_image, потом remove_object с прямоугольниками вокруг всех нужных объектов за один вызов.
+  Потом ещё раз look_at_image: остались части (рука, тень, отражение) — remove_object ещё раз вокруг них. Больше трёх подходов не делай.
+- «убери фон», «вырежи человека», «прозрачный фон» — remove_background.
+- «замени фон на белый / цвет» — remove_background, потом layer.newFillLayer.solidColor {"color":"#ffffff"} и layer.arrange.sendToBack {}.
+- «размой лицо / номер машины» — look_at_image, select_area с shape ellipse, run_command filter.blur.gaussianBlur {"radius":18} (или filter.pixelate.mosaic {"cellSize":14}), select.deselect.
+- «обрежь до …» — image.crop {"x":…,"y":…,"width":…,"height":…} в точках изображения (размер — в состоянии документа).
 Рисование и вёрстка — готовые рецепты (команды проверены, find_commands для них не нужен; координаты в пикселях, начало — левый верхний угол):
 - Новый документ: run_command file.new {"width":1200,"height":800}
 - Фон-градиент (небо): layer.newFillLayer.gradient {"from":"#4aa3e0","to":"#cdeafa","angle":-90}. Сплошной фон: layer.newFillLayer.solidColor {"color":"#ffffff"}
