@@ -423,6 +423,14 @@ edit('crates/ui-egui/src/app/commands.rs', '    fn run_command_typed(&mut self, 
 </svg>
 """, encoding='utf-8')
 done.append('+ значок первого экрана')
+edit('crates/ui-egui/src/panels/options_bar.rs', 'let home = BarHome::new(tl!("Home").to_owned(), Bind::given(props.home_on)).enabled(props.home_enabled).show(ui);',
+     """let home = craft::ui::buttons::ToggleButton::new("Открыть или создать", Bind::given(props.home_on))
+            .icon(craft::ui::primitives::IconSpec::svg(craft::behavior::IconId::new("house")))
+            .icon_only()
+            .tooltip("Первый экран: открыть или создать")
+            .enabled(props.home_enabled)
+            .show(ui);""", 'кнопка первого экрана')
+edit('crates/ui-egui/src/panels/options_bar.rs', 'use craft::ui::bars::{Bar, BarCommands, BarHome, BarKind, BarOutput, BarTool};', 'use craft::ui::bars::{Bar, BarCommands, BarKind, BarOutput, BarTool};', 'кнопка первого экрана: импорт')
 
 # === Фирменная тема внутри редактора ===
 
